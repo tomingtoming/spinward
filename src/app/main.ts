@@ -57,7 +57,7 @@ import {
   referrerHost
 } from './metrics'
 import { loadDepthMode, toggleDepthModeAndReload } from './depthMode'
-import { renderDepthSplit, resolveDepthSplitMeters } from './depthSplit'
+import { renderDepthSplit, resolveDepthSplitMeters, resolveDepthSplitStrategy } from './depthSplit'
 import { DesktopLookControls, composeCameraParentTwist } from './desktopLookControls'
 import { isGameplayKeyboardEvent, onInputInterrupted } from './inputFocus'
 import { getForwardDirection } from './forwardDirection'
@@ -516,10 +516,11 @@ export const bootstrapApp = async () => {
   // runtime, so the reversedDepthBuffer flag cannot apply in-headset.
   const depthMode = loadDepthMode()
   const depthSplitMeters = resolveDepthSplitMeters(new URLSearchParams(window.location.search).get('split'))
+  const depthSplitStrategy = resolveDepthSplitStrategy(new URLSearchParams(window.location.search).get('splitMode'))
   // Every direct (non-bloom) world render goes through here so 'split' applies
   // in the headset, on phones and in photos alike.
   const renderWorld = (worldCamera: THREE.PerspectiveCamera) => {
-    if (depthMode === 'split') renderDepthSplit(renderer, scene, worldCamera, depthSplitMeters)
+    if (depthMode === 'split') renderDepthSplit(renderer, scene, worldCamera, depthSplitMeters, depthSplitStrategy)
     else renderer.render(scene, worldCamera)
   }
   const xrProfile = xrRenderProfile(quality.tier, isQuestBrowser(), new URLSearchParams(window.location.search).get('xrScale'))

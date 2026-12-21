@@ -48,11 +48,21 @@ const sliceRange = (slice: Slice, near: number, far: number, split: number) =>
 
 const saved = [new THREE.Matrix4(), new THREE.Matrix4()]
 
+// How the two slices share the depth buffer. 'clear' wipes depth between
+// them; 'range' gives each half of the buffer through glDepthRange and never
+// clears mid-frame (a mid-frame clear can cost a tile GPU a store/load);
+// 'twice' draws the unsplit frame twice, a diagnostic for submission cost.
+export type DepthSplitStrategy = 'clear' | 'range' | 'twice'
+
+export const resolveDepthSplitStrategy = (urlValue: string | null): DepthSplitStrategy =>
+  urlValue === 'range' || urlValue === 'twice' ? urlValue : 'clear'
+
 export const renderDepthSplit = (
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
-  splitMeters: number
+  splitMeters: number,
+  strategy: DepthSplitStrategy = 'clear'
 ) => {
   // In XR the eye projections come from the runtime each frame; changing
   // camera.near would instead renegotiate the session's depth range a frame
@@ -81,17 +91,30 @@ export const renderDepthSplit = (
   }
 
   const autoClearColor = renderer.autoClearColor
+  const autoClearDepth = renderer.autoClearDepth
+  const autoClearStencil = renderer.autoClearStencil
   const matrixWorldAutoUpdate = scene.matrixWorldAutoUpdate
+  const gl = renderer.getContext()
   try {
-    applySlice('far')
+    if (strategy !== 'twice') applySlice('far')
+    if (strategy === 'range') gl.depthRange(0.5, 1)
     renderer.render(scene, camera)
-    // Keep the far slice's colour; a fresh depth buffer for the near slice.
+    // Keep the far slice's colour; a fresh depth buffer for the near slice
+    // unless the slices already own separate halves of it.
     renderer.autoClearColor = false
+    if (strategy !== 'clear') {
+      renderer.autoClearDepth = false
+      renderer.autoClearStencil = false
+    }
     scene.matrixWorldAutoUpdate = false
-    applySlice('near')
+    if (strategy !== 'twice') applySlice('near')
+    if (strategy === 'range') gl.depthRange(0, 0.5)
     renderer.render(scene, camera)
   } finally {
+    if (strategy === 'range') gl.depthRange(0, 1)
     renderer.autoClearColor = autoClearColor
+    renderer.autoClearDepth = autoClearDepth
+    renderer.autoClearStencil = autoClearStencil
     scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate
     eyes.forEach((eye, index) => {
       eye.projectionMatrix.copy(saved[index])
