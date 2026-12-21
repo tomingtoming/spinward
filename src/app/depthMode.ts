@@ -2,10 +2,15 @@
 // gl_FragDepth, which disables early-Z — on tile GPUs (Quest, phones) every
 // occluded fragment of the night city still shades. Plain depth restores
 // early-Z but z-fights at colony scale. This toggle exists to price that tax
-// with real numbers and real eyes. (Reversed-Z would give both, but three's
+// with real numbers and real eyes. 'split' is plain depth drawn as two depth
+// slices (depthSplit.ts), which keeps early-Z without the far-field z-fight.
+// (Reversed-Z would give both, but three's
 // WebXR path takes projection matrices straight from the XR runtime, so the
 // reversedDepthBuffer flag cannot apply in-headset.)
-export type DepthMode = 'log' | 'plain'
+export type DepthMode = 'log' | 'plain' | 'split'
+
+const isDepthMode = (value: string | null): value is DepthMode =>
+  value === 'log' || value === 'plain' || value === 'split'
 
 const STORAGE_KEY = 'spinward.depthMode'
 
@@ -15,11 +20,11 @@ export const resolveDepthMode = (
   urlValue: string | null,
   storedValue: string | null
 ): DepthMode => {
-  if (urlValue === 'log' || urlValue === 'plain') {
+  if (isDepthMode(urlValue)) {
     return urlValue
   }
 
-  if (storedValue === 'log' || storedValue === 'plain') {
+  if (isDepthMode(storedValue)) {
     return storedValue
   }
 

@@ -21,3 +21,8 @@ test('unrecognized values fall through', () => {
   expect(resolveDepthMode('', 'linear')).toBe('log')
   expect(resolveDepthMode('garbage', 'plain')).toBe('plain')
 })
+
+test('split is accepted from the URL and from storage', () => {
+  expect(resolveDepthMode('split', 'log')).toBe('split')
+  expect(resolveDepthMode(null, 'split')).toBe('split')
+})
