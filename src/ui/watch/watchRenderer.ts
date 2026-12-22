@@ -325,7 +325,7 @@ const drawRenderCard = (
     ctx,
     layout.width,
     layout.renderSection,
-    'LOG never z-fights but blocks early-Z · switching reloads'
+    'LOG is clean but slow · REVERSED is clean and fast in VR · switching reloads'
   )
 
   const left = SECTION_PADDING.left + 20

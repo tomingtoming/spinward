@@ -56,7 +56,8 @@ import {
   readVisitor,
   referrerHost
 } from './metrics'
-import { loadDepthMode, toggleDepthModeAndReload } from './depthMode'
+import { defaultDepthMode, loadDepthMode, toggleDepthModeAndReload } from './depthMode'
+import { flipPolygonOffset, renderReversedDepth, requestFloatXrDepth, useFloatXrDepthBuffer } from './depthReversed'
 import { DesktopLookControls, composeCameraParentTwist } from './desktopLookControls'
 import { isGameplayKeyboardEvent, onInputInterrupted } from './inputFocus'
 import { getForwardDirection } from './forwardDirection'
@@ -509,16 +510,28 @@ export const bootstrapApp = async () => {
   // whole range and keeps the near plane small (so VR hands stay un-clipped).
   // But log depth writes gl_FragDepth, which disables early-Z — on tile GPUs
   // (Quest, phones) every occluded fragment of the night city still shades.
-  // The wrist RENDER card toggles 'log' vs 'plain' (persisted; ?depth= URL
-  // param overrides) to price that tax on-device. Reversed-Z would give both,
-  // but three's WebXR path takes projection matrices straight from the XR
-  // runtime, so the reversedDepthBuffer flag cannot apply in-headset.
-  const depthMode = loadDepthMode()
+  // Reversed depth in a float buffer gives both; three does not apply it to
+  // the XR eye cameras, so depthReversed.ts converts them. The headset browser
+  // defaults to it; the wrist RENDER card cycles log / plain / reversed
+  // (persisted; ?depth= URL param overrides).
+  const depthMode = loadDepthMode(defaultDepthMode(isQuestBrowser()))
+  // Every direct world render goes through here so reversed depth can convert
+  // the XR eye projections first.
+  const renderWorld = (worldCamera: THREE.PerspectiveCamera) => {
+    if (depthMode === 'reversed') renderReversedDepth(renderer, scene, worldCamera)
+    else renderer.render(scene, worldCamera)
+  }
   const xrProfile = xrRenderProfile(quality.tier, isQuestBrowser(), new URLSearchParams(window.location.search).get('xrScale'))
   const renderer = new THREE.WebGLRenderer({
     antialias: xrProfile.antialias,
-    logarithmicDepthBuffer: depthMode === 'log'
+    logarithmicDepthBuffer: depthMode === 'log',
+    reversedDepthBuffer: depthMode === 'reversed'
   })
+  if (depthMode === 'reversed') {
+    requestFloatXrDepth()
+    useFloatXrDepthBuffer(renderer)
+    flipPolygonOffset(renderer)
+  }
   let releaseMetroScene: (() => void) | undefined
   if (metro) {
     const sceneReady = new Promise<void>(resolve => { releaseMetroScene = resolve })
@@ -1764,7 +1777,7 @@ export const bootstrapApp = async () => {
           if (bloomComposer !== null && !renderer.xr.isPresenting) {
             bloomComposer.render()
           } else {
-            renderer.render(scene, camera)
+            renderWorld(camera)
           }
         },
         {
@@ -3392,7 +3405,7 @@ export const bootstrapApp = async () => {
       }
     } else {
       if (tourCardPanel.mesh.parent !== scene) scene.add(tourCardPanel.mesh)
-      renderer.render(scene, desktopUiCamera)
+      renderWorld(desktopUiCamera)
     }
   })
 
