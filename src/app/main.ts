@@ -57,6 +57,7 @@ import {
   referrerHost
 } from './metrics'
 import { loadDepthMode, toggleDepthModeAndReload } from './depthMode'
+import { flipPolygonOffset, renderReversedDepth, requestFloatXrDepth } from './depthReversed'
 import { renderDepthSplit, resolveDepthSplitMeters, resolveDepthSplitStrategy } from './depthSplit'
 import { DesktopLookControls, composeCameraParentTwist } from './desktopLookControls'
 import { isGameplayKeyboardEvent, onInputInterrupted } from './inputFocus'
@@ -521,13 +522,19 @@ export const bootstrapApp = async () => {
   // in the headset, on phones and in photos alike.
   const renderWorld = (worldCamera: THREE.PerspectiveCamera) => {
     if (depthMode === 'split') renderDepthSplit(renderer, scene, worldCamera, depthSplitMeters, depthSplitStrategy)
+    else if (depthMode === 'reversed') renderReversedDepth(renderer, scene, worldCamera)
     else renderer.render(scene, worldCamera)
   }
   const xrProfile = xrRenderProfile(quality.tier, isQuestBrowser(), new URLSearchParams(window.location.search).get('xrScale'))
   const renderer = new THREE.WebGLRenderer({
     antialias: xrProfile.antialias,
-    logarithmicDepthBuffer: depthMode === 'log'
+    logarithmicDepthBuffer: depthMode === 'log',
+    reversedDepthBuffer: depthMode === 'reversed'
   })
+  if (depthMode === 'reversed') {
+    requestFloatXrDepth()
+    flipPolygonOffset(renderer)
+  }
   let releaseMetroScene: (() => void) | undefined
   if (metro) {
     const sceneReady = new Promise<void>(resolve => { releaseMetroScene = resolve })

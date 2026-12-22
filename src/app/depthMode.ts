@@ -7,10 +7,10 @@
 // (Reversed-Z would give both, but three's
 // WebXR path takes projection matrices straight from the XR runtime, so the
 // reversedDepthBuffer flag cannot apply in-headset.)
-export type DepthMode = 'log' | 'plain' | 'split'
+export type DepthMode = 'log' | 'plain' | 'split' | 'reversed'
 
 const isDepthMode = (value: string | null): value is DepthMode =>
-  value === 'log' || value === 'plain' || value === 'split'
+  value === 'log' || value === 'plain' || value === 'split' || value === 'reversed'
 
 const STORAGE_KEY = 'spinward.depthMode'
 
