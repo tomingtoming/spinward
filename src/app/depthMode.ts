@@ -10,7 +10,9 @@ export type DepthMode = 'log' | 'plain' | 'reversed'
 const isDepthMode = (value: string | null): value is DepthMode =>
   value === 'log' || value === 'plain' || value === 'reversed'
 
-const STORAGE_KEY = 'spinward.depthMode'
+// v2: choices stored before reversed depth existed (2026-12) were made between
+// log and plain only, and would pin a headset to the slow default forever.
+const STORAGE_KEY = 'spinward.depthMode.v2'
 
 // URL param (?depth=plain) wins over the persisted choice; anything
 // unrecognized falls through to the default.
