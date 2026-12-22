@@ -17,7 +17,7 @@ test('URL param wins over the persisted choice', () => {
 })
 
 test('unrecognized values fall through', () => {
-  expect(resolveDepthMode('reversed', null)).toBe('log')
+  expect(resolveDepthMode('float', null)).toBe('log')
   expect(resolveDepthMode('', 'linear')).toBe('log')
   expect(resolveDepthMode('garbage', 'plain')).toBe('plain')
 })
@@ -25,4 +25,9 @@ test('unrecognized values fall through', () => {
 test('split is accepted from the URL and from storage', () => {
   expect(resolveDepthMode('split', 'log')).toBe('split')
   expect(resolveDepthMode(null, 'split')).toBe('split')
+})
+
+test('reversed is accepted from the URL and from storage', () => {
+  expect(resolveDepthMode('reversed', null)).toBe('reversed')
+  expect(resolveDepthMode(null, 'reversed')).toBe('reversed')
 })
