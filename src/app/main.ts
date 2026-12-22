@@ -1830,6 +1830,7 @@ export const bootstrapApp = async () => {
     ;(window as unknown as Record<string, unknown>).__spinwardMetro = metro
     ;(window as unknown as Record<string, unknown>).__spinwardRenderer = renderer
     ;(window as unknown as Record<string, unknown>).__spinwardCity = cityscape
+    ;(window as unknown as Record<string, unknown>).__spinwardStreetEye = streetEye
     ;(window as unknown as Record<string, unknown>).__spinwardHabitat = habitat
     ;(window as unknown as Record<string, unknown>).__spinwardWindowRobots = () => windowRobots
     ;(window as unknown as Record<string, unknown>).__spinwardBody = playerBodyView
@@ -3052,7 +3053,9 @@ export const bootstrapApp = async () => {
     // habitat. Work in skyLayer's frame for both rotating/inertial observers.
     const skyCamera = renderer.xr.isPresenting ? renderer.xr.getCamera() : desktopUiCamera
     skyCamera.getWorldPosition(skyObserverPosition)
-    cityscape.group.worldToLocal(streetEye.copy(skyObserverPosition))
+    // Not skyCamera: three's XR array camera has no parent, so asking it for a
+    // world position drops the player rig and answers in room coordinates.
+    cityscape.group.worldToLocal((renderer.xr.isPresenting ? camera : desktopUiCamera).getWorldPosition(streetEye))
     updateStreetTiles()
     skyLayer.worldToLocal(skyObserverPosition)
     starfield.setObserverPosition(skyObserverPosition)
