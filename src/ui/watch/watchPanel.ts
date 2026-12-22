@@ -66,6 +66,9 @@ const createMaterial = (texture: THREE.CanvasTexture) =>
     side: THREE.DoubleSide
   })
 
+const WATCH_READOUT_REPAINT_MS = 500
+const WATCH_CLICK_EAGER_PAINT_MS = 150
+
 export class WatchPanel {
   readonly group = new THREE.Group()
 
@@ -84,6 +87,11 @@ export class WatchPanel {
   private hoveredAction: WatchActionId | null = null
   private snapshot: WatchRenderSnapshot | null = null
   private paintPending = false
+  private paintedAtMs = -Infinity
+  private paintedScreen: WatchScreen | null = null
+  private paintedHover: WatchActionId | null = null
+  private paintedLayouts: unknown = null
+  private eagerPaintUntilMs = -Infinity
 
   private get layout() {
     return this.layouts[this.screen]
@@ -102,9 +110,24 @@ export class WatchPanel {
     // the flag after painting so both XR eyes share one fresh texture.
     this.expandedMesh.onBeforeRender = () => {
       if (!this.paintPending || this.snapshot === null) return
+      // Measured on Quest 3S (2026-12-22): repainting and re-uploading this
+      // 720x700 canvas every frame halves the frame rate (48 -> 27 fps), and
+      // each upload costs about one frame. Screen, hover and layout changes
+      // paint at once; the live readouts refresh on a slow clock.
+      const now = performance.now()
+      const interactionChanged =
+        this.screen !== this.paintedScreen ||
+        this.hoveredAction !== this.paintedHover ||
+        this.layouts !== this.paintedLayouts
+      const eager = interactionChanged || now < this.eagerPaintUntilMs
+      if (!eager && now - this.paintedAtMs < WATCH_READOUT_REPAINT_MS) return
       renderWatch(this.expandedCanvas.context, this.layout, this.snapshot, this.hoveredAction)
       this.expandedTexture.needsUpdate = true
       this.paintPending = false
+      this.paintedAtMs = now
+      this.paintedScreen = this.screen
+      this.paintedHover = this.hoveredAction
+      this.paintedLayouts = this.layouts
     }
   }
 
@@ -189,6 +212,8 @@ export class WatchPanel {
       return true
     }
 
+    // The action lands in the next snapshot; keep painting until it shows.
+    this.eagerPaintUntilMs = performance.now() + WATCH_CLICK_EAGER_PAINT_MS
     return this.onAction(this.hoveredAction) ?? true
   }
 }
