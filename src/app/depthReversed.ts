@@ -81,3 +81,18 @@ export const flipPolygonOffset = (renderer: THREE.WebGLRenderer) => {
   const original = gl.polygonOffset.bind(gl)
   gl.polygonOffset = (factor: number, units: number) => original(-factor, -units)
 }
+
+/** three (r180) sizes the XR target's multisampled depth renderbuffer from the
+ * type of the target's depth texture, which it fixes at 24-bit. The renderer
+ * hands the runtime textures to that target every frame before first setting
+ * it up, so the type can still be changed to float there. */
+export const useFloatXrDepthBuffer = (renderer: THREE.WebGLRenderer) => {
+  type SetTextures = (target: THREE.WebGLRenderTarget, color: unknown, depth?: unknown) => void
+  const host = renderer as unknown as { setRenderTargetTextures: SetTextures }
+  const original = host.setRenderTargetTextures.bind(renderer)
+  host.setRenderTargetTextures = (renderTarget, colorTexture, depthTexture) => {
+    const depth = renderTarget.depthTexture
+    if (depth && depth.type !== THREE.FloatType && depth.format === THREE.DepthFormat) depth.type = THREE.FloatType
+    original(renderTarget, colorTexture, depthTexture)
+  }
+}

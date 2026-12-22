@@ -57,7 +57,7 @@ import {
   referrerHost
 } from './metrics'
 import { loadDepthMode, toggleDepthModeAndReload } from './depthMode'
-import { flipPolygonOffset, renderReversedDepth, requestFloatXrDepth } from './depthReversed'
+import { flipPolygonOffset, renderReversedDepth, requestFloatXrDepth, useFloatXrDepthBuffer } from './depthReversed'
 import { renderDepthSplit, resolveDepthSplitMeters, resolveDepthSplitStrategy } from './depthSplit'
 import { DesktopLookControls, composeCameraParentTwist } from './desktopLookControls'
 import { isGameplayKeyboardEvent, onInputInterrupted } from './inputFocus'
@@ -533,6 +533,7 @@ export const bootstrapApp = async () => {
   })
   if (depthMode === 'reversed') {
     requestFloatXrDepth()
+    useFloatXrDepthBuffer(renderer)
     flipPolygonOffset(renderer)
   }
   let releaseMetroScene: (() => void) | undefined
