@@ -910,6 +910,9 @@ export const bootstrapApp = async () => {
   const controllerParentQuaternion = new THREE.Quaternion()
   const throwDebugDirection = new THREE.Vector3()
   const rotatingCameraPosition = new THREE.Vector3()
+  const streetEye = new THREE.Vector3()
+  /** Real street surfaces exist around `streetEye` (rotating frame) only. */
+  const updateStreetTiles = () => { cityscape.updateStreetTiles(streetEye); sidewalks.updateTiles(streetEye) }
   const rotatingCameraOrientation = new THREE.Quaternion()
   const spawnOffset = new THREE.Vector3()
   const observerPose = {
@@ -3049,6 +3052,8 @@ export const bootstrapApp = async () => {
     // habitat. Work in skyLayer's frame for both rotating/inertial observers.
     const skyCamera = renderer.xr.isPresenting ? renderer.xr.getCamera() : desktopUiCamera
     skyCamera.getWorldPosition(skyObserverPosition)
+    cityscape.group.worldToLocal(streetEye.copy(skyObserverPosition))
+    updateStreetTiles()
     skyLayer.worldToLocal(skyObserverPosition)
     starfield.setObserverPosition(skyObserverPosition)
     sun.setObserverPosition(skyObserverPosition)
@@ -3430,6 +3435,10 @@ export const bootstrapApp = async () => {
   audio.prepare()
   gameLoop.start()
 
+  // Lay the arrival streets while still loading, not in the first frame.
+  streetEye.set(Math.cos(playerTraversal.surface.azimuth) * habitatConfig.radius, playerTraversal.surface.axialPosition,
+    Math.sin(playerTraversal.surface.azimuth) * habitatConfig.radius)
+  updateStreetTiles()
   const splash = document.getElementById('splash')
 
   if (splash !== null) {

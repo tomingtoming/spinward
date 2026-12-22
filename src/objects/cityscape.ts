@@ -50,6 +50,7 @@ import { StreetSignalPlan } from './streetSignals'
 import { StreetNetwork } from './streetNetwork'
 import { certifyStreetAccess } from './streetFrontage'
 import { buildStreetSurfaceGeometry } from './streetSurfaceGeometry'
+import { StreetTiles, streetTileRange } from './streetTiles'
 
 import {
   ISLAND_THREE_TOPOLOGY,
@@ -964,10 +965,8 @@ export class Cityscape {
   // disposed alongside the geometry so a preset switch re-rigs the daylighting.
   private sunBeams: SunBeam[] = []
   private endSun: THREE.DirectionalLight | null = null
-  private roads: THREE.Mesh | null = null
-  private localRoads: THREE.Mesh | null = null
-  private alleyRoads: THREE.Mesh | null = null
   private patchMeshes: THREE.Mesh[] = []
+  private readonly streetTiles = new StreetTiles()
   private trees: THREE.InstancedMesh | null = null
   private treeTrunks: THREE.InstancedMesh | null = null
   private utilityPoles: THREE.InstancedMesh | null = null
@@ -1002,6 +1001,7 @@ export class Cityscape {
   ) {
     this.metro = options?.metro ?? null
     if (this.metro) this.group.add(this.metro.group)
+    this.group.add(this.streetTiles.group)
     this.landscapes = options?.landscapes ?? null
     this.colony = options?.colony ?? null
     // The structural pattern is readable nearby but recedes into the large
@@ -1922,6 +1922,7 @@ export class Cityscape {
     }
 
 
+    this.streetTiles.clear()
     for (const patch of this.patchMeshes) {
       patch.geometry.dispose()
       this.group.remove(patch)
@@ -1939,9 +1940,7 @@ export class Cityscape {
       this.cables,
       this.spineRings,
       this.bridges,
-      this.bridgeEdges,
-      this.localRoads,
-      this.alleyRoads
+      this.bridgeEdges
     ]) {
       if (single !== null) {
         if (single instanceof THREE.InstancedMesh) single.dispose()
@@ -1960,8 +1959,6 @@ export class Cityscape {
     this.spineRings = null
     this.bridges = null
     this.bridgeEdges = null
-    this.localRoads = null
-    this.alleyRoads = null
 
     if (this.towerGroup !== null) {
       for (const child of this.towerGroup.children) {
@@ -2001,12 +1998,6 @@ export class Cityscape {
       this.group.remove(this.endSun)
       this.group.remove(this.endSun.target)
       this.endSun = null
-    }
-
-    if (this.roads !== null) {
-      this.roads.geometry.dispose()
-      this.group.remove(this.roads)
-      this.roads = null
     }
 
     if (this.axisSpine !== null) {
@@ -2470,41 +2461,25 @@ export class Cityscape {
 
   private buildRoads(network: StreetSurfacePlan, radius: number) {
     const pavement=network.roadSurfaces()
-    for (const kind of ['arterial', 'collector', 'local', 'alley', 'junction'] as const) {
-      const surfaces = pavement.filter(road => kind === 'junction'
-        ? road.junction : !road.junction && road.source.kind === kind)
-      const merged = buildStreetSurfaceGeometry(surfaces, radius, ROAD_TEXTURE_WORLD_METERS)
-      if (merged === null) {
-        continue
-      }
-
-      const mesh = new THREE.Mesh(
-        merged,
-        kind === 'arterial' && radius >= 300
-          ? this.roadMaterial
-          : kind === 'collector' && radius >= 300
-            ? this.collectorRoadMaterial
-          : kind === 'local' || kind === 'arterial' || kind === 'collector'
-            ? this.localRoadMaterial
-            : kind==='junction'?this.junctionRoadMaterial:this.alleyMaterial
-      )
-      mesh.name = `street-surface-${kind}`
-      mesh.userData.surfaces = surfaces.length
-      mesh.renderOrder = 1
-
-      if (kind === 'arterial') {
-        this.roads = mesh
-      } else if (kind === 'local') {
-        this.localRoads = mesh
-      } else if (kind === 'alley') {
-        this.alleyRoads = mesh
-      } else {
-        this.patchMeshes.push(mesh)
-      }
-
-      this.group.add(mesh)
-    }
+    this.streetTiles.set((['arterial', 'collector', 'local', 'alley', 'junction'] as const).map(kind => ({
+      name: `street-surface-${kind}`,
+      everywhere: kind === 'arterial' || kind === 'collector',
+      renderOrder: 1,
+      surfaces: pavement.filter(road => kind === 'junction'
+        ? road.junction : !road.junction && road.source.kind === kind),
+      material: kind === 'arterial' && radius >= 300
+        ? this.roadMaterial
+        : kind === 'collector' && radius >= 300
+          ? this.collectorRoadMaterial
+        : kind === 'local' || kind === 'arterial' || kind === 'collector'
+          ? this.localRoadMaterial
+          : kind==='junction'?this.junctionRoadMaterial:this.alleyMaterial,
+      build: surfaces => buildStreetSurfaceGeometry(surfaces, radius, ROAD_TEXTURE_WORLD_METERS)
+    })), radius, this.habitatType === 'ring' ? Infinity : streetTileRange(radius))
   }
+
+  /** Keep real street surfaces around the eye (rotating frame). */
+  updateStreetTiles(eye: THREE.Vector3) { this.streetTiles.update(eye) }
 
   // Curved arc band hugging the inner wall, used for patches.
   private buildArcBandGeometry(

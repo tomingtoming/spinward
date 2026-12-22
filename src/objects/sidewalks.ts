@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { StreetSurface } from './streetSurfacePlan'
 import { buildStreetSurfaceGeometry,buildDistrictKerbGeometry } from './streetSurfaceGeometry'
+import { StreetTiles,streetTileRange } from './streetTiles'
 
 import type { CityIntersection, CityRoad } from './cityLayout'
 import { getArcSegments, getThetaStart } from './cityscape'
@@ -129,7 +130,7 @@ export const createSidewalkTexture = (size = 256) => {
 export class Sidewalks {
   readonly group = new THREE.Group()
   private mesh: THREE.Mesh | null = null
-  private kerbs: THREE.Mesh | null = null
+  private readonly tiles = new StreetTiles()
   private readonly kerbMaterial=new THREE.MeshStandardMaterial({color:0x909497,roughness:.96,side:THREE.DoubleSide})
   private readonly texture = createSidewalkTexture()
   private readonly material = new THREE.MeshStandardMaterial({
@@ -138,6 +139,8 @@ export class Sidewalks {
     metalness: 0,
     side: THREE.BackSide
   })
+
+  constructor() { this.group.add(this.tiles.group) }
 
   getPavementMaterials() { return [this.material] }
 
@@ -194,17 +197,17 @@ export class Sidewalks {
 
   setSurfaces(surfaces:StreetSurface[],radius:number,regions:readonly {azimuth:number;axial:number;width:number;length:number}[]=[]){
     this.clear()
-    const geometry=buildStreetSurfaceGeometry(surfaces,radius,SIDEWALK_TEXTURE_METERS)
-    if(!geometry)return
-    this.mesh=new THREE.Mesh(geometry,this.material)
-    this.mesh.name='street-surface-sidewalks';this.mesh.userData.surfaces=surfaces.length
-    this.mesh.frustumCulled=false;this.mesh.renderOrder=1;this.group.add(this.mesh)
-    const kerbs=buildDistrictKerbGeometry(surfaces,radius,regions)
-    if(kerbs){this.kerbs=new THREE.Mesh(kerbs,this.kerbMaterial);this.kerbs.name='district-pavement-edges';this.kerbs.frustumCulled=false;this.group.add(this.kerbs)}
+    this.tiles.set([
+      {name:'street-surface-sidewalks',material:this.material,renderOrder:1,surfaces,build:s=>buildStreetSurfaceGeometry(s,radius,SIDEWALK_TEXTURE_METERS)},
+      {name:'district-pavement-edges',material:this.kerbMaterial,renderOrder:0,surfaces,build:s=>buildDistrictKerbGeometry(s,radius,regions)}
+    ],radius,streetTileRange(radius))
   }
 
+  /** Keep real pavement around the eye (rotating frame). */
+  updateTiles(eye:THREE.Vector3){this.tiles.update(eye)}
+
   private clear() {
-    if(this.kerbs){this.kerbs.removeFromParent();this.kerbs.geometry.dispose();this.kerbs=null}
+    this.tiles.clear()
     if (this.mesh !== null) {
       this.group.remove(this.mesh)
       this.mesh.geometry.dispose()
