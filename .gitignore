@@ -28,3 +28,6 @@ src/worlds/generated/izmaColonyRuntime.json.next
 # See docs/development-handoff.md and docs/development-assets.sha256.
 /assets/blender/*.blend
 /public/landscapes/izma/*.json
+
+# City plans baked by every build (scripts/bake-plans.mjs).
+/src/worlds/generated/plans/

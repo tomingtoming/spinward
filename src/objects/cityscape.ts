@@ -1,17 +1,11 @@
 import type { MetroCity } from '../worlds/metroCity'
-import { rebuildNativeDistricts } from './nativeDistricts'
-import {preserveCityPlaces} from './cityPlaces'
-import {rebuildArrivalWest,rebuildArrivalCentral,isArrivalStreet} from './arrivalDistrict'
-import {rebuildArrivalCore} from './arrivalCore'
-import {rebuildArrivalEast} from './arrivalEast'
-import {retireArrivalSeams,joinedArrivalTraffic} from './arrivalSeams'
+import {isArrivalStreet} from './arrivalDistrict'
+import { planDistricts } from './districtPlan'
+import { samePlanInput, type BakedPlan } from '../worlds/bakedPlan'
 import { AuthoredLandscape, landscapeColliders } from '../worlds/authoredLandscape'
 import { AuthoredColony, type ColonyManifest } from '../worlds/authoredColony'
 import { resolveAuthoredWorld, type AuthoredWorldId } from '../worlds/worldDefinitions'
 import type { LandscapeLibrary } from '../worlds/landscapeData'
-import {connectArrivalLocalStreets} from './arrivalLocalLinks'
-import {populateArrivalLocalStreets} from './arrivalInfill'
-import {rebuildArrivalSouthernCorridor} from './arrivalSouthernCorridor'
 import { DistrictTrafficRoute, planDistrictTraffic, districtTrafficCoverage } from './districtTraffic'
 import {BALCONY_COLLISION_SECTION_LIMIT} from './colonyBalconies'
 import {CurvedNeighborhoodLayer,planCurvedNeighborhood,curvedStreetPoint} from './curvedNeighborhood'
@@ -76,7 +70,6 @@ import {
   getCityCellSize,
   getLandArcs,
   getWindowArcs,
-  planCity,
   getCityGroundHeight,
   isAzimuthOnLandArc,
   type CityBuilding,
@@ -112,6 +105,8 @@ type CityscapeDimensions = {
 }
 
 type CityscapeOptions = {
+  /** Street and lot plan computed at build time, used when it matches. */
+  bakedPlan?: BakedPlan | null
   metro?: MetroCity | null
   landscapes?: LandscapeLibrary | null
   colony?: ColonyManifest | null
@@ -997,6 +992,7 @@ export class Cityscape {
   private readonly mirrorDayColor = new THREE.Color()
 
   private readonly maxBuildings: number | undefined
+  private readonly bakedPlan: BakedPlan | null
   private readonly maxTraffic: number
   private readonly focusStepMeters: number
 
@@ -1019,6 +1015,7 @@ export class Cityscape {
         .replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\ndiffuseColor.a *= mix(1.0, 0.12, smoothstep(250.0, 2200.0, vWindowDistance));')
     }
     this.maxBuildings = options?.maxBuildings
+    this.bakedPlan = options?.bakedPlan ?? null
     this.maxTraffic = options?.maxTraffic ?? 160
     this.focusStepMeters = options?.focusStepMeters ?? 20
     this.roadTileDistance = options?.roadTileDistance ?? 0
@@ -1463,26 +1460,8 @@ export class Cityscape {
       return
     }
 
-    const plan = planCity({
-      radius,
-      length,
-      maxBuildings: this.maxBuildings,
-      topology: this.topology
-    })
-    const native = this.habitatType === 'cylinder' ? rebuildNativeDistricts(plan, radius) : {districts:[],traffic:[]}
-    if(this.habitatType==='cylinder')preserveCityPlaces(plan,radius)
-    const arrival=this.habitatType==='cylinder'&&this.topology===ISLAND_THREE_TOPOLOGY?rebuildArrivalWest(plan,radius,length):null
-    if(arrival)native.traffic.push(...arrival.traffic,...rebuildArrivalCentral(plan,radius,length).flatMap(r=>r.traffic))
-    if(arrival)native.traffic.push(...rebuildArrivalCore(plan,radius,length)!.traffic)
-    if(arrival){
-      rebuildArrivalEast(plan,radius,length)
-      retireArrivalSeams(plan,radius)
-      connectArrivalLocalStreets(plan,radius)
-      populateArrivalLocalStreets(plan,radius,this.maxBuildings)
-      rebuildArrivalSouthernCorridor(plan,radius,length)
-      native.traffic=native.traffic.filter(t=>!isArrivalStreet(t.path))
-      native.traffic.push(...joinedArrivalTraffic(plan,radius))
-    }
+    const input = { radius, length, type: this.habitatType, topology: this.topology, maxBuildings: this.maxBuildings }
+    const { plan, traffic } = this.bakedPlan && samePlanInput(this.bakedPlan.input, input) ? this.bakedPlan.decode() : planDistricts(input)
     this.riverDistrict = this.habitatType === 'cylinder' ? planRiverDistrict(plan, radius) : null
     this.riverTraffic = planRiverTraffic(this.riverDistrict, plan, radius)
     if (this.riverDistrict) {
@@ -1501,7 +1480,7 @@ export class Cityscape {
     plan.streetSurfaces=new StreetSurfacePlan(plan.streetNetwork!.streets,radius,isArrivalStreet)
     plan.streetMarkings=new StreetMarkingPlan(plan.streetNetwork!)
     plan.streetSignals=new StreetSignalPlan(plan.streetMarkings, plan.intersections)
-    const trafficCoverage=districtTrafficCoverage(planDistrictTraffic(native.traffic,radius,plan.streetSignals),plan.roads,radius)
+    const trafficCoverage=districtTrafficCoverage(planDistrictTraffic(traffic,radius,plan.streetSignals),plan.roads,radius)
     this.districtTraffic = trafficCoverage.routes
     this.curvedNeighborhood.rebuild(curved,radius)
     if(curved)plan.trees=plan.trees.filter(t=>Math.abs(Math.atan2(Math.sin(t.azimuth-curved.azimuth),Math.cos(t.azimuth-curved.azimuth)))*radius>curved.patch.tangentExtent/2||Math.abs(t.axial-curved.axial)>curved.patch.axialExtent/2)
@@ -1548,7 +1527,7 @@ export class Cityscape {
     this.cityPlanRoads = plan.roads
     this.trafficRoadSpans = [
       ...trafficCoverage.spans,
-      ...planTrafficRoadSpans(plan.roads.filter(r=>!native.traffic.some(t=>t.sourceRoadIds.includes(r.id??''))), radius)
+      ...planTrafficRoadSpans(plan.roads.filter(r=>!traffic.some(t=>t.sourceRoadIds.includes(r.id??''))), radius)
     ]
     this.cityPlan = plan
     this.carShareBay = planCarShareBay(plan, radius)

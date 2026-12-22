@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && node scripts/bake-plans.mjs && vite build",
     "test": "bun test",
     "preview": "vite preview",
     "deploy": "bun run build && wrangler deploy",

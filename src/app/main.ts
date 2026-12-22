@@ -56,6 +56,7 @@ import {
   readVisitor,
   referrerHost
 } from './metrics'
+import { loadBakedPlan } from '../worlds/bakedPlan'
 import { defaultDepthMode, loadDepthMode, toggleDepthModeAndReload } from './depthMode'
 import { flipPolygonOffset, renderReversedDepth, requestFloatXrDepth, useFloatXrDepthBuffer } from './depthReversed'
 import { DesktopLookControls, composeCameraParentTwist } from './desktopLookControls'
@@ -262,6 +263,8 @@ export const bootstrapApp = async () => {
     ? unpackLandscapeLibrary((await import('../worlds/generated/worldLandscapes.json')).default) : null
   const colony = landscapeStudy
     ? readColonyManifest(await readColonyDocument((await import('../worlds/generated/izmaColonyRuntime.json')).default)) : null
+  const bakedPlan = metro || landscapeStudy ? null : await loadBakedPlan({ radius: habitatConfig.radius, length: getHabitatSpan(habitatConfig),
+    type: habitatConfig.type, topology: habitatConfig.topology, maxBuildings: quality.maxBuildings })
   const reattachTuning = settingsStore.reattach
   const initialSurfaceState: SurfaceRigState = centralPlazaArrival(habitatConfig.radius)
   const debugVisuals = {
@@ -368,6 +371,7 @@ export const bootstrapApp = async () => {
       colony,
       metro,
       maxBuildings: quality.maxBuildings,
+      bakedPlan,
       maxTraffic: quality.maxTraffic,
       focusStepMeters: quality.cityFocusStepMeters,
       roadTileDistance: quality.roadTileDistance
