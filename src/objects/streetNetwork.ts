@@ -76,20 +76,25 @@ export class StreetNetwork {
         this.index.insert(segment, id)
       }
     })
-    const nodeIds = new Map<string, number>()
+    // level → wrapped tangent → axial, all rounded to 1e-5 m
+    const nodeIds = new Map<number, Map<number, Map<number, number>>>()
     const node = (p: Point, level: number) => {
       const x = ((p.x % period) + period) % period
       const rounded = Math.round(x * 1e5) % Math.round(period * 1e5)
-      const key = `${level}:${rounded}:${Math.round(p.y * 1e5)}`
-      let id = nodeIds.get(key)
+      const key = Math.round(p.y * 1e5)
+      let deck = nodeIds.get(level)
+      if (!deck) nodeIds.set(level, deck = new Map())
+      let column = deck.get(rounded)
+      if (!column) deck.set(rounded, column = new Map())
+      let id = column.get(key)
       if (id === undefined) {
-        id = this.nodes.length; nodeIds.set(key, id)
+        id = this.nodes.length; column.set(key, id)
         this.nodes.push({ azimuth: Math.atan2(Math.sin(x / radius), Math.cos(x / radius)), axial: p.y, level, edges: [] })
       }
       return id
     }
     this.segments.forEach((segment, i) => {
-      const values = [...new Set(cuts[i].map(t => Math.round(t * 1e10) / 1e10))].sort((a, b) => a - b)
+      const values = cuts[i].length === 2 ? [0, 1] : [...new Set(cuts[i].map(t => Math.round(t * 1e10) / 1e10))].sort((a, b) => a - b)
       for (let j = 1; j < values.length; j++) {
         const a = mix(segment.a, segment.b, values[j - 1]), b = mix(segment.a, segment.b, values[j])
         const from = node(a, streets[segment.street].level), to = node(b, streets[segment.street].level)

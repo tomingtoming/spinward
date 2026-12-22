@@ -23,7 +23,24 @@ export function relativeStreetPolygon(s:StreetSurface,origin:StreetPath,radius:n
  if(x===0&&y===0)return s.polygon
  return s.polygon.map(p=>({...p,x:p.x+x,y:p.y+y}))
 }
-export function streetPathSurfaces(path:StreetPath,radius:number,walk=false):StreetSurface[]{
+type PathSurfaces={radius:number;road?:readonly StreetSurface[];walk?:readonly StreetSurface[];bounds?:readonly Envelope[]}
+const pathSurfaces=new WeakMap<StreetPath,PathSurfaces>()
+const cachedSurfaces=(path:StreetPath,radius:number)=>{
+ let entry=pathSurfaces.get(path)
+ if(entry?.radius!==radius)pathSurfaces.set(path,entry={radius})
+ return entry
+}
+/** Paths are immutable; every planning step shares one set of ribbons. */
+export function streetPathSurfaces(path:StreetPath,radius:number,walk=false):readonly StreetSurface[]{
+ const entry=cachedSurfaces(path,radius)
+ return walk?entry.walk??=buildPathSurfaces(path,radius,true):entry.road??=buildPathSurfaces(path,radius,false)
+}
+/** Envelopes of the carriageway ribbons, in the same order. */
+export function streetPathSurfaceBounds(path:StreetPath,radius:number){
+ const entry=cachedSurfaces(path,radius)
+ return entry.bounds??=streetPathSurfaces(path,radius).map(s=>streetSurfaceEnvelope(s,radius))
+}
+function buildPathSurfaces(path:StreetPath,radius:number,walk:boolean):StreetSurface[]{
  const width=getStreetProfile(path.kind,radius).sidewalk
  if(walk&&!width)return[]
  // Include the outer footway in the curvature tolerance, not just the road edge.

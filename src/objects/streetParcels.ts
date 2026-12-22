@@ -23,9 +23,14 @@ const rectangle=(b:Bounds):StreetPolygon=>[vertex(b.x0,b.y0),vertex(b.x1,b.y0),v
 // The subdivision never mutates a polygon; share its broad phase across cuts
 // and footprint fits instead of rescanning thousands of retained vertices.
 const boxes=new WeakMap<StreetPolygon,Bounds>()
+function measure(p:StreetPolygon):Bounds{
+  const b={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity}
+  for(const v of p){b.x0=Math.min(b.x0,v.x);b.x1=Math.max(b.x1,v.x);b.y0=Math.min(b.y0,v.y);b.y1=Math.max(b.y1,v.y)}
+  return b
+}
 function bounds(p:StreetPolygon):Bounds{
   let b=boxes.get(p)
-  if(!b){b={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity};for(const v of p){b.x0=Math.min(b.x0,v.x);b.x1=Math.max(b.x1,v.x);b.y0=Math.min(b.y0,v.y);b.y1=Math.max(b.y1,v.y)}boxes.set(p,b)}
+  if(!b)boxes.set(p,b=measure(p))
   return b
 }
 const close=(a:Bounds,b:Bounds)=>a.x0<=b.x1+1e-6&&a.x1>=b.x0-1e-6&&a.y0<=b.y1+1e-6&&a.y1>=b.y0-1e-6
@@ -62,8 +67,10 @@ function components(pieces:StreetPolygon[]):StreetPolygon[][] {
 
 /** Exact convex-piece area containment also detects a road or reservation
  * crossing the middle of a footprint whose four corners look valid. */
-export function landContains(pieces:StreetPolygon[],polygon:StreetPolygon){
-  const box=bounds(polygon),covered=pieces.reduce((sum,p)=>sum+(close(box,bounds(p))?polygonArea(intersectStreetPolygons(polygon,p)):0),0)
+export function landContains(pieces:StreetPolygon[],polygon:StreetPolygon,pieceBoxes:readonly Bounds[]=pieces.map(bounds)){
+  const box=measure(polygon)
+  let covered=0
+  for(let i=0;i<pieces.length;i++)if(close(box,pieceBoxes[i]))covered+=polygonArea(intersectStreetPolygons(polygon,pieces[i]))
   return Math.abs(covered-polygonArea(polygon))<1e-5
 }
 
@@ -80,9 +87,16 @@ export function planStreetParcels(site:StreetParcelSite,radius:number){
     const expanded={...path,width:path.width+2*(getStreetProfile(path.kind,radius).sidewalk+1)}
     return streetPathSurfaces(expanded,radius).map(s=>relativeStreetPolygon(s,origin,radius))
   })]
+  let pieceBoxes=pieces.map(measure)
   for(const obstacle of obstacles){
-    const box=bounds(obstacle)
-    pieces=pieces.flatMap(p=>close(bounds(p),box)?subtractStreetPolygon(p,obstacle):[p])
+    const box=measure(obstacle)
+    if(!pieceBoxes.some(b=>close(b,box)))continue
+    const next:StreetPolygon[]=[],nextBoxes:Bounds[]=[]
+    for(let i=0;i<pieces.length;i++){
+      if(!close(pieceBoxes[i],box)){next.push(pieces[i]);nextBoxes.push(pieceBoxes[i]);continue}
+      for(const piece of subtractStreetPolygon(pieces[i],obstacle)){next.push(piece);nextBoxes.push(piece===pieces[i]?pieceBoxes[i]:measure(piece))}
+    }
+    pieces=next;pieceBoxes=nextBoxes
   }
   const blocks:StreetLandBlock[]=components(pieces).map((pieces,i)=>({id:`${site.id}:block-${i}`,pieces,area:area(pieces)}))
   let seed=site.seed
@@ -129,6 +143,7 @@ export function planStreetParcels(site:StreetParcelSite,radius:number){
     // the building; it never expands the parcel into its neighbour or pavement.
     const c=Math.cos(s.front.heading),sn=Math.sin(s.front.heading)
     let fit:StreetParcel['building']|undefined
+    const ownedBoxes=owned.map(bounds)
     const sizes:{width:number;depth:number}[]=[]
     for(let width=Math.min(34,s.pitch-4);width>=10;width-=2)for(let depth=Math.min(42,s.depth-3);depth>=10;depth-=2){
       sizes.push({width,depth})
@@ -137,7 +152,7 @@ export function planStreetParcels(site:StreetParcelSite,radius:number){
     for(const{width,depth}of sizes){
       const x=s.point.x+normal.x*(depth/2+.6),y=s.point.y+normal.y*(depth/2+.6)
       const footprint=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>vertex(x+c*a*(width/2+1)-sn*b*(depth/2+.4),y+sn*a*(width/2+1)+c*b*(depth/2+.4)))
-      if(landContains(owned,footprint)){fit={x,y,width,depth,yaw:s.front.heading};break}
+      if(landContains(owned,footprint,ownedBoxes)){fit={x,y,width,depth,yaw:s.front.heading};break}
     }
     if(fit)parcels.push({id:`${site.id}:parcel-${i}`,blockId:s.block.id,pieces:owned,area:area(owned),front:s.front,building:fit})
   }

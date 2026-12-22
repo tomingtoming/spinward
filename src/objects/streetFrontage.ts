@@ -4,7 +4,7 @@ import { SurfaceIndex } from './surfaceIndex'
 import { StreetNetwork } from './streetNetwork'
 import { legacyStreetPaths } from './streetPath'
 import { FOOTPATH_WIDTH } from './streetProfile'
-import { streetPathSurfaces, streetSurfaceEnvelope } from './streetSurfacePlan'
+import { streetPathSurfaceBounds, streetPathSurfaces } from './streetSurfacePlan'
 import { intersectStreetPolygons, polygonArea, positivePolygon, type StreetPolygon } from './streetPolygon'
 
 type Point = { x: number; y: number }
@@ -28,7 +28,17 @@ function envelope(p: StreetPolygon, origin: Origin, radius: number) {
   return { azimuth: origin.azimuth + (x0 + x1) / (2 * radius), axial: origin.axial + (y0 + y1) / 2,
     tangentWidth: x1 - x0, axialLength: y1 - y0 }
 }
-const overlaps = (a: StreetPolygon, b: StreetPolygon) => polygonArea(intersectStreetPolygons(a, b)) > EPS
+/** Whether `a` overlaps `b` once `b` is moved from its own origin to `to`.
+ * Polygons whose boxes are apart cannot share area, so they never get clipped. */
+function overlaps(a: StreetPolygon, b: StreetPolygon, from: Origin, to: Origin, radius: number) {
+  const x = wrap(from.azimuth - to.azimuth) * radius, y = from.axial - to.axial
+  let ax0 = Infinity, ax1 = -Infinity, ay0 = Infinity, ay1 = -Infinity
+  for (const v of a) { ax0 = Math.min(ax0, v.x); ax1 = Math.max(ax1, v.x); ay0 = Math.min(ay0, v.y); ay1 = Math.max(ay1, v.y) }
+  let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity
+  for (const v of b) { bx0 = Math.min(bx0, v.x); bx1 = Math.max(bx1, v.x); by0 = Math.min(by0, v.y); by1 = Math.max(by1, v.y) }
+  if (bx0 + x >= ax1 || bx1 + x <= ax0 || by0 + y >= ay1 || by1 + y <= ay0) return false
+  return polygonArea(intersectStreetPolygons(a, relative(b, from, to, radius))) > EPS
+}
 
 type Kerb = { low: number; high: number; slope: number; intercept: number }
 /** Lower envelope of the road's incoming edges, across the entire door width.
@@ -88,8 +98,10 @@ export function certifyStreetAccess(
 ) {
   const network = roads instanceof StreetNetwork ? roads : new StreetNetwork(legacyStreetPaths(roads), radius)
   if (network.radius !== radius || !Number.isFinite(maxGap) || maxGap < 0) throw Error('Invalid frontage coordinates')
-  const surfaces = network.streets.flatMap((path, street) => streetPathSurfaces(path, radius).map(s =>
-    ({ ...s, street, bounds: streetSurfaceEnvelope(s, radius) })))
+  const surfaces = network.streets.flatMap((path, street) => {
+    const bounds = streetPathSurfaceBounds(path, radius)
+    return streetPathSurfaces(path, radius).map((s, i) => ({ source: s.source, polygon: s.polygon, street, bounds: bounds[i] }))
+  })
   const roadIndex = new SurfaceIndex(radius), buildingIndex = new SurfaceIndex(radius)
   surfaces.forEach((s, i) => roadIndex.insert(s.bounds, i))
   const footprints = buildings.map(buildingFootprint)
@@ -114,7 +126,7 @@ export function certifyStreetAccess(
     bounds.tangentWidth += fittedGap * 2; bounds.axialLength += fittedGap * 2
     const nearby = [...roadIndex.query(bounds)].map(i => surfaces[i]).filter(s =>
       s.source.level === (b.streetLevel ?? 0) && close(bounds, s.bounds))
-    if (nearby.some(s => overlaps(footprints[index], relative(s.polygon, s.source, original, radius)))) {
+    if (nearby.some(s => overlaps(footprints[index], s.polygon, s.source, original, radius))) {
       rejected.push({ building: original, reason: 'road-overlap' }); return
     }
     const groups = new Map<number, StreetPolygon[]>()
@@ -129,10 +141,10 @@ export function certifyStreetAccess(
       if (!corridor || (best && corridor.length >= best.length - EPS)) continue
       const obstructed = corridor.pieces.some(piece => {
         const bounds = envelope(piece, entrance, radius)
-        if (nearby.some(s => close(bounds, s.bounds) && overlaps(piece, relative(s.polygon, s.source, entrance, radius)))) return true
+        if (nearby.some(s => close(bounds, s.bounds) && overlaps(piece, s.polygon, s.source, entrance, radius))) return true
         return [...buildingIndex.query(bounds)].some(other => other !== index && close(bounds, buildingBounds[other]) &&
           (buildings[other].streetLevel ?? 0) === (b.streetLevel ?? 0) &&
-          overlaps(piece, relative(footprints[other], buildings[other], entrance, radius)))
+          overlaps(piece, footprints[other], buildings[other], entrance, radius))
       })
       if (obstructed) { blocked = true; continue }
       // Straight entrances are fully represented by their endpoints and width.

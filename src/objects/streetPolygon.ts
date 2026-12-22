@@ -9,7 +9,17 @@ export function polygonArea(p:StreetPolygon){
  return area/2
 }
 export function positivePolygon(p:StreetPolygon){return polygonArea(p)<0?[...p].reverse():p}
+const apart=(p:StreetVertex,q:StreetVertex)=>{
+ const x=p.x-q.x,y=p.y-q.y
+ return Math.abs(x)>EPS||Math.abs(y)>EPS||Math.hypot(x,y)>EPS
+}
 export function clipStreetPolygon(p:StreetPolygon,a:number,b:number,c:number):StreetPolygon{
+ // Most half-planes miss the polygon: hand an already clean one straight back.
+ let whole=p.length>2
+ for(let i=0;i<p.length&&whole;i++){
+  const v=p[i];whole=a*v.x+b*v.y+c>=-EPS&&apart(v,p[i===0?p.length-1:i-1])
+ }
+ if(whole&&Math.abs(polygonArea(p))>EPS)return p
  const out:StreetPolygon=[]
  for(let i=0;i<p.length;i++){
   const x=p[i],y=p[(i+1)%p.length],dx=a*x.x+b*x.y+c,dy=a*y.x+b*y.y+c
@@ -18,27 +28,23 @@ export function clipStreetPolygon(p:StreetPolygon,a:number,b:number,c:number):St
    const t=dx/(dx-dy);out.push({x:x.x+(y.x-x.x)*t,y:x.y+(y.y-x.y)*t,u:x.u+(y.u-x.u)*t,v:x.v+(y.v-x.v)*t})
   }
  }
- const clean=out.filter((p,i)=>i===0||Math.hypot(p.x-out[i-1].x,p.y-out[i-1].y)>EPS)
+ const clean=out.filter((p,i)=>i===0||apart(p,out[i-1]))
  if(clean.length>1&&Math.hypot(clean[0].x-clean.at(-1)!.x,clean[0].y-clean.at(-1)!.y)<EPS)clean.pop()
  return Math.abs(polygonArea(clean))>EPS?clean:[]
 }
 type Rect={x0:number;x1:number;y0:number;y1:number}
-const rectangles=new WeakMap<StreetPolygon,Rect|null>()
 function rectangle(p:StreetPolygon):Rect|null{
- if(rectangles.has(p))return rectangles.get(p)!
- let rect:Rect|null=null
- if(p.length===4){
-  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
-  for(const v of p){x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)}
-  if(x1>x0&&y1>y0&&p.every(v=>(v.x===x0||v.x===x1)&&(v.y===y0||v.y===y1)))rect={x0,x1,y0,y1}
- }
- rectangles.set(p,rect);return rect
+ if(p.length!==4)return null
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+ for(let i=0;i<4;i++){const v=p[i];x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)}
+ if(!(x1>x0&&y1>y0))return null
+ for(let i=0;i<4;i++){const v=p[i];if((v.x!==x0&&v.x!==x1)||(v.y!==y0&&v.y!==y1))return null}
+ return{x0,x1,y0,y1}
 }
 function rectPiece(p:StreetPolygon,r:Rect,cut:Rect):StreetPolygon{
  const a=p.find(v=>v.x===r.x0&&v.y===r.y0)!,b=p.find(v=>v.x===r.x1&&v.y===r.y0)!,c=p.find(v=>v.x===r.x0&&v.y===r.y1)!
  const vertex=(x:number,y:number)=>{const sx=(x-r.x0)/(r.x1-r.x0),sy=(y-r.y0)/(r.y1-r.y0);return{x,y,u:a.u+(b.u-a.u)*sx+(c.u-a.u)*sy,v:a.v+(b.v-a.v)*sx+(c.v-a.v)*sy}}
- const out=[vertex(cut.x0,cut.y0),vertex(cut.x1,cut.y0),vertex(cut.x1,cut.y1),vertex(cut.x0,cut.y1)]
- rectangles.set(out,cut);return out
+ return[vertex(cut.x0,cut.y0),vertex(cut.x1,cut.y0),vertex(cut.x1,cut.y1),vertex(cut.x0,cut.y1)]
 }
 const rectIntersection=(a:Rect,b:Rect):Rect|null=>{
  const c={x0:Math.max(a.x0,b.x0),x1:Math.min(a.x1,b.x1),y0:Math.max(a.y0,b.y0),y1:Math.min(a.y1,b.y1)}

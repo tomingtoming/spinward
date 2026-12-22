@@ -19,7 +19,17 @@ export function sampleStreetPath(path: Pick<StreetPath, 'knots'>, t: number, off
 
 /** Straight streets stay one segment. Curves subdivide by the error of both
  * kerb edges, so narrow chords cannot silently cut a wide curved carriageway. */
-export function streetPathSamples(path: StreetPath, tolerance = .025): StreetPathSample[] {
+export function streetPathSamples(path: StreetPath, tolerance = .025): readonly StreetPathSample[] {
+  // Planning rebuilds the whole network after every district edit, but the
+  // paths themselves are immutable, so each one is only sampled once.
+  if (tolerance !== .025) return samplePath(path, tolerance)
+  let samples = sampledPaths.get(path)
+  if (!samples) sampledPaths.set(path, samples = samplePath(path, tolerance))
+  return samples
+}
+const sampledPaths = new WeakMap<StreetPath, readonly StreetPathSample[]>()
+
+function samplePath(path: StreetPath, tolerance: number): StreetPathSample[] {
   if (!(path.width > 0) || !(tolerance > 0) || path.knots.length < 2) throw Error('Invalid street dimensions')
   if (![path.azimuth,path.axial,path.width,path.groundHeight,path.level,...path.knots.flatMap(k=>[...k.point,...k.tangent])].every(Number.isFinite)) throw Error('Non-finite street coordinate')
   const out: StreetPathSample[] = [{ ...sampleStreetPath(path, 0), t: 0 }]

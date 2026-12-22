@@ -5,6 +5,26 @@ import type { TrafficPosition } from './riverTraffic'
 import { trafficRoadKey,planTrafficRoadSpans,mergeTrafficRoadSpans,type TrafficRoadSpan } from './trafficRoadSpans'
 import type { CityRoad } from './cityLayout'
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+type Junction=StreetSignalPlan['markings']['junctions'][number]
+const junctionIndexes=new WeakMap<StreetSignalPlan,Map<string,{junction:Junction;own:Junction['arms'][number]}[]>>()
+/** Junctions on each street with that street's first arm, in plan order. One
+ * pass serves every route instead of each route searching the whole city. */
+function junctionsByStreet(signals:StreetSignalPlan){
+  let index=junctionIndexes.get(signals)
+  if(index)return index
+  junctionIndexes.set(signals,index=new Map())
+  const {network,junctions}=signals.markings
+  for(const junction of junctions){
+    const seen=new Set<string>()
+    for(const own of junction.arms){
+      const id=network.streets[own.street].id
+      if(seen.has(id))continue
+      seen.add(id)
+      const row=index.get(id);if(row)row.push({junction,own});else index.set(id,[{junction,own}])
+    }
+  }
+  return index
+}
 /** Keep a through car's station, identity and queue across the old/new boundary.
  * Only the bounded bend is sampled; the long outside approaches remain exact. */
 export class DistrictTrafficPath {
@@ -19,9 +39,7 @@ export class DistrictTrafficPath {
     if(this.stations.some((s,i)=>i>0&&s<=this.stations[i-1]))throw Error('Traffic station must advance along a district road')
     if(signals){
       const network=signals.markings.network,rank={arterial:3,collector:2,local:1,alley:0}
-      for(const junction of signals.markings.junctions){
-        const own=junction.arms.find(a=>network.streets[a.street].id===source.path.id)
-        if(!own)continue
+      for(const{junction,own}of junctionsByStreet(signals).get(source.path.id)??[]){
         const node=network.nodes[junction.node]
         if(signals.controlsJunction(node.azimuth,node.axial))continue
         const others=junction.arms.filter(a=>Math.abs(a.dx*own.dy-a.dy*own.dx)>.1)
