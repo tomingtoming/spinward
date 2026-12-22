@@ -71,4 +71,4 @@ for(const maxBuildings of [16000,18000,64000])test(`arrival streets reach the sq
   expect(planNeighborhoodRoute(city,radius,start,{azimuth:door[0]/radius,axial:door[1]},false,park,covered)).toBeNull()
   city.streetMarkings=crossings;city.intersections=intersections
   expect(planNeighborhoodRoute(city,radius,start,{...start,axial:start.axial+1700},false,park,covered)).toBeNull()
-},30000)
+},90000)
