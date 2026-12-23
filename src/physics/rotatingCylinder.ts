@@ -361,13 +361,28 @@ export const buildExpresswayPanels = (
 
 type WallCollider = ReturnType<InstanceType<RapierModule['World']>['createCollider']>
 
+// How far around a moving body the streamed panels exist: several panels and at least
+// this many metres, against at most ~18 m of travel in the longest step.
+const STREAM_PANELS = 3, STREAM_METERS = 90
+
 export const createRotatingCylinderBody = (
   rapier: RapierModule,
   world: InstanceType<RapierModule['World']>,
   config: RotatingCylinderConfig
 ) => {
   const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicVelocityBased())
-  const panels: WallCollider[] = []
+  const ring: WallCollider[] = []
+  // `limit` is the cosine of the angle from (cos, sin) within which a mover needs the slot.
+  type Slot = { cos: number; sin: number; limit: number; low: number; high: number; create: () => WallCollider; collider: WallCollider | null }
+  let slots: Slot[] = []
+  let streamAxial = Infinity
+  const scratch = new THREE.Vector3()
+  const spin = new THREE.Quaternion()
+  let movers: THREE.Vector3[] | null = null, moverCount = 0
+  const show = (slot: Slot, wanted: boolean) => {
+    if (wanted) slot.collider ??= slot.create()
+    else if (slot.collider) { world.removeCollider(slot.collider, false); slot.collider = null }
+  }
 
   const rebuild = (nextConfig: RotatingCylinderConfig) => {
     const units = nextConfig.units ?? createUnitsContext(1)
@@ -388,16 +403,21 @@ export const createRotatingCylinderBody = (
       )
     }
 
-    for (const panel of panels.splice(0)) {
-      world.removeCollider(panel, false)
-    }
+    for (const slot of slots) show(slot, false)
+    slots = []
+    for (const panel of ring.splice(0)) world.removeCollider(panel, false)
+    movers = null
+    moverCount = 0
 
-    // Every panel stays enabled, always. Rapier derives the kinematic body's
-    // center of mass from its enabled colliders and computes contact surface
-    // velocity as angvel x (point - com): only the full symmetric ring keeps
-    // the com on the axis. Enabling just an arc near the player put the com
-    // at the player's feet, so the wall surface read as static and friction
-    // braked walkers/cars toward inertial rest (~13 m/s lost at izma scale).
+    // Every floor panel stays, always. Rapier derives the kinematic body's
+    // center of mass from its colliders and computes contact surface velocity
+    // as angvel x (point - com): only the full symmetric ring keeps the com on
+    // the axis. An arc near the player put the com at the player's feet, so
+    // friction braked walkers/cars toward inertial rest (~13 m/s lost at izma
+    // scale). Pinning the com and streaming the ring was tried (2026-12-23):
+    // walking and normal driving held, but the experiment-mode car at 110 m/s
+    // was thrown off the seams far more often. Only massless extras stream:
+    // the player's recessed support faces and the expressway.
     const builtPanels = buildCylinderWallPanels(scaledConfig)
     const floorPanelCount = builtPanels.length
 
@@ -431,30 +451,30 @@ export const createRotatingCylinderBody = (
         )
       : 0
 
+    const streamArc = Math.max(STREAM_PANELS * (builtPanels[0]?.halfExtents.z ?? 0) * 2, scaleLengthForRapier(STREAM_METERS, units)) / Math.max(scaledConfig.radius, 1e-9)
+    streamAxial = scaleLengthForRapier(STREAM_METERS, units)
     for (const [panelIndex, panel] of builtPanels.entries()) {
-      panels.push(
-        world.createCollider(
-          rapier.ColliderDesc.roundCuboid(
-            Math.max(panel.halfExtents.x - borderRadius, borderRadius),
-            Math.max(panel.halfExtents.y - borderRadius, borderRadius),
-            Math.max(panel.halfExtents.z - borderRadius, borderRadius),
-            borderRadius
-          )
-            .setTranslation(panel.translation.x, panel.translation.y, panel.translation.z)
-            .setRotation(panel.rotation)
-            .setFriction(panel.friction ?? 1.8)
-            .setRestitution(0.02),
-          body
+      const rounded = () => {
+        const shape = rapier.ColliderDesc.roundCuboid(
+          Math.max(panel.halfExtents.x - borderRadius, borderRadius),
+          Math.max(panel.halfExtents.y - borderRadius, borderRadius),
+          Math.max(panel.halfExtents.z - borderRadius, borderRadius),
+          borderRadius
         )
-      )
-      if (panelIndex < floorPanelCount) {
-        // On kilometre-long rounded panels, generic convex contact can miss
-        // a human-sized sphere. A recessed cuboid supplies the robust flat
-        // face, while staying inside the rounded panel at every seam/end.
-        // Its 1 cm recess leaves ordinary rounded contact undisturbed.
+          .setTranslation(panel.translation.x, panel.translation.y, panel.translation.z)
+          .setRotation(panel.rotation)
+          .setFriction(panel.friction ?? 1.8)
+          .setRestitution(0.02)
+        return world.createCollider(panelIndex < floorPanelCount ? shape : shape.setDensity(0), body)
+      }
+      // On kilometre-long rounded panels, generic convex contact can miss
+      // a human-sized sphere. A recessed cuboid supplies the robust flat
+      // face, while staying inside the rounded panel at every seam/end.
+      // Its 1 cm recess leaves ordinary rounded contact undisturbed.
+      const support = () => {
         const recess = scaleLengthForRapier(.01, units)
         const shift = new THREE.Vector3(recess * .5, 0, 0).applyQuaternion(panel.rotation)
-        panels.push(world.createCollider(
+        return world.createCollider(
           rapier.ColliderDesc.cuboid(
             panel.halfExtents.x - recess * .5,
             panel.halfExtents.y - borderRadius * 1.5,
@@ -465,9 +485,14 @@ export const createRotatingCylinderBody = (
             .setFriction(panel.friction ?? 1.8)
             .setRestitution(0.02)
             .setDensity(0)
-            .setCollisionGroups(PLAYER_FLOOR_SUPPORT_GROUPS), body
-        ))
+            .setCollisionGroups(PLAYER_FLOOR_SUPPORT_GROUPS),
+          body
+        )
       }
+      if (panelIndex < floorPanelCount) ring.push(rounded())
+      const create = panelIndex < floorPanelCount ? support : rounded
+      const { x, y, z } = panel.translation, r = Math.max(Math.hypot(x, z), 1e-9), reach = panel.halfExtents.y + panel.halfExtents.z
+      slots.push({ cos: x / r, sin: z / r, limit: Math.cos(Math.min(Math.PI, streamArc + panel.halfExtents.z / r)), low: y - reach, high: y + reach, create, collider: create() })
     }
   }
 
@@ -476,6 +501,34 @@ export const createRotatingCylinderBody = (
   return {
     body,
     rebuild,
+    /** Keep only the massless panels around things that move. Rapier updates
+     * every collider of a turning body each step, touched or not (even
+     * disabled), and Izma has 3,600: 2.7 ms of a headset frame. Call before
+     * stepping; without it all stay. */
+    streamAroundDynamicBodies() {
+      const q = body.rotation(), slack = streamAxial * .1
+      spin.set(q.x, q.y, q.z, q.w).invert()
+      const known = movers ??= [], before = moverCount
+      let moved = before === 0
+      moverCount = 0
+      world.bodies.forEach(other => {
+        if (!other.isDynamic() || !other.isEnabled()) return
+        const t = other.translation(), seen = moverCount < before, last = known[moverCount] ??= new THREE.Vector3()
+        const at = scratch.set(t.x, t.y, t.z).applyQuaternion(spin)
+        if (!seen || last.distanceTo(at) > slack) { last.copy(at); moved = true }
+        moverCount++
+      })
+      if (!moved && moverCount === before) return
+      for (const slot of slots) {
+        let wanted = false
+        for (let i = 0; i < moverCount && !wanted; i++) {
+          const p = known[i]
+          wanted = p.y > slot.low - streamAxial && p.y < slot.high + streamAxial && p.x * slot.cos + p.z * slot.sin >= slot.limit * Math.hypot(p.x, p.z)
+        }
+        show(slot, wanted)
+      }
+    },
+    colliderCount: () => slots.reduce((n, slot) => n + (slot.collider ? 1 : 0), ring.length),
     setAngularVelocity(omega: number) {
       body.setAngvel({ x: 0, y: omega, z: 0 }, true)
     },
@@ -485,10 +538,9 @@ export const createRotatingCylinderBody = (
       body.setRotation(rotation, true)
     },
     dispose() {
-      for (const panel of panels.splice(0)) {
-        world.removeCollider(panel, false)
-      }
-
+      for (const slot of slots) show(slot, false)
+      slots = []
+      for (const panel of ring.splice(0)) world.removeCollider(panel, false)
       world.removeRigidBody(body)
     }
   }

@@ -1830,6 +1830,7 @@ export const bootstrapApp = async () => {
     ;(window as unknown as Record<string, unknown>).__spinwardMetro = metro
     ;(window as unknown as Record<string, unknown>).__spinwardRenderer = renderer
     ;(window as unknown as Record<string, unknown>).__spinwardCity = cityscape
+    ;(window as unknown as Record<string, unknown>).__spinwardWall = cylinderWall
     ;(window as unknown as Record<string, unknown>).__spinwardStreetEye = streetEye
     ;(window as unknown as Record<string, unknown>).__spinwardHabitat = habitat
     ;(window as unknown as Record<string, unknown>).__spinwardWindowRobots = () => windowRobots
@@ -2720,6 +2721,7 @@ export const bootstrapApp = async () => {
         : 1
       physicsWorld.timestep = deltaSeconds / physicsSteps
       railColliders.update(rail.service, playerAzimuth, playerFixedColliderPosition.y, frameAngle, getUnits(), railRide.train?.id ?? null, omega * deltaSeconds)
+      cylinderWall.streamAroundDynamicBodies()
       for (let step = 0; step < physicsSteps; step++) physicsWorld.step()
       physicsWorld.timestep = deltaSeconds
       if (railRide.riding) railRide.pin(playerTraversal, seatFrame(), rail.service!.time)
