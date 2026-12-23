@@ -18,6 +18,21 @@ export function createLandscapeCrown(){
  const merged=mergeGeometries(parts)!
  parts.forEach(p=>p.dispose());return merged
 }
+/** The same silhouette for trees a few hundred metres off (60 triangles), or
+ * one lobe with the crown's overall extent for those kilometres away (20). */
+export function createDistantCrown(lobes:3|1){
+ const parts=(lobes===3?[[-.17,.67,.02,.34,.36,.34],[.19,.72,-.04,.32,.40,.30],[.01,.95,.03,.36,.30,.35]]:[[0,.79,0,.44,.46,.38]]).map(([x,y,z,sx,sy,sz],index)=>{
+  const g=new THREE.IcosahedronGeometry(1,0),p=g.getAttribute('position'),n=g.getAttribute('normal'),v=new THREE.Vector3()
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();n.setXYZ(i,v.x,v.y,v.z)}
+  g.rotateY(index*.73);g.scale(sx,sy,sz);g.translate(x,y,z);return g
+ })
+ const merged=mergeGeometries(parts)!,full=createLandscapeCrown()
+ parts.forEach(p=>p.dispose());merged.computeBoundingBox();full.computeBoundingBox()
+ // Match the detailed crown's box, so a tree neither grows nor shifts.
+ const from=merged.boundingBox!,to=full.boundingBox!,size=(b:THREE.Box3)=>b.getSize(new THREE.Vector3()),k=size(to).divide(size(from))
+ merged.translate(-from.min.x,-from.min.y,-from.min.z);const n=merged.getAttribute('normal').clone();merged.scale(k.x,k.y,k.z);merged.setAttribute('normal',n)
+ merged.translate(to.min.x,to.min.y,to.min.z);full.dispose();return merged
+}
 /** Low contrast, seamless meadow variation; no roads or repeated fake paths. */
 export function createMeadowTexture(){
  const size=128,canvas=document.createElement('canvas');canvas.width=canvas.height=size

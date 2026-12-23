@@ -20,7 +20,7 @@ import {colonyBuildingSpec} from './colonyBuildingPlan'
 import {AuthoredCityBlock} from './authoredCityBlock'
 import {cityBlockSpec,cityBlockCollision} from './authoredCityBlockPlan'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {createLandscapeCrown,createMeadowTexture} from './landscapeVegetation'
+import { createDistantCrown, createLandscapeCrown,createMeadowTexture} from './landscapeVegetation'
 import { sampleNeighborhoodTurn, junctionMajorBusy, turnYieldGap, TURN_APPROACH, TURN_LENGTH, type NeighborhoodTurn } from './neighborhoodTurn'
 import { advanceTraffic, canSpawnTrafficAt, crossingGap, fillLaneLeaderGaps, type CrossingGate } from './trafficMotion'
 import { trafficPedestrianGap, type TrafficPedestrian } from './trafficPedestrian'
@@ -51,6 +51,7 @@ import { StreetNetwork } from './streetNetwork'
 import { certifyStreetAccess } from './streetFrontage'
 import { buildStreetSurfaceGeometry } from './streetSurfaceGeometry'
 import { StreetTiles, streetTileRange } from './streetTiles'
+import { InstanceLod, clusterGeometry } from './geometryLod'
 
 import {
   ISLAND_THREE_TOPOLOGY,
@@ -156,6 +157,11 @@ const mergeWithMaterialGroups = (
 // body/cabin take instanceColor (material 0); head- and taillight boxes are
 // separate material groups so they can glow at night. Local frame: +Z is the
 // direction of travel, +Y is up (toward the axis), wheels sit on y = 0.
+// Only a handful of the fleet is ever this close; a car is about 25 headset
+// pixels long at the switch.
+const TRAFFIC_LOD_METERS = 250, TRAFFIC_LOD_CELL_METERS = 0.3
+const TREE_LOD_METERS = [400, 1200]
+
 const buildTrafficCarGeometry = () => {
   const parts: Array<{ geometry: THREE.BufferGeometry; materialIndex: number }> = []
 
@@ -915,6 +921,9 @@ export class Cityscape {
   // arrives; a single procedural box-car mesh before that. Each route keeps
   // a stable model variant across visibility updates.
   private trafficMeshes: THREE.InstancedMesh[] = []
+  // The same fleet, in the same variant order, for cars beyond TRAFFIC_LOD_METERS.
+  private trafficFarMeshes: THREE.InstancedMesh[] = []
+  private readonly eye = new THREE.Vector3()
   private trafficKitBacked = false
   private kenneyCarGeometries: KenneyCarGeometryPack | null = null
   private trafficRoutes: TrafficRoute[] = []
@@ -967,8 +976,7 @@ export class Cityscape {
   private endSun: THREE.DirectionalLight | null = null
   private patchMeshes: THREE.Mesh[] = []
   private readonly streetTiles = new StreetTiles()
-  private trees: THREE.InstancedMesh | null = null
-  private treeTrunks: THREE.InstancedMesh | null = null
+  private trees: InstanceLod | null = null
   private utilityPoles: THREE.InstancedMesh | null = null
   private utilityWires: THREE.LineSegments | null = null
   private beaconStems: THREE.InstancedMesh | null = null
@@ -1269,7 +1277,7 @@ export class Cityscape {
       fillLaneLeaderGaps(lane, period, leaderGaps)
     }
 
-    const variantCounts = new Uint16Array(fleet.length)
+    const variantCounts = new Uint16Array(fleet.length), farCounts = new Uint16Array(fleet.length)
     for (let index = 0; index < this.trafficRoutes.length; index += 1) {
       const route = this.trafficRoutes[index]
       route.motion ??= { progress: route.phaseMeters, speed: route.speedMetersPerSecond }
@@ -1361,12 +1369,16 @@ export class Cityscape {
       instanceScale.setScalar(route.scale)
       instanceMatrix.compose(instancePosition, instanceQuaternion, instanceScale)
       const variant = route.variant % fleet.length
-      fleet[variant].setMatrixAt(variantCounts[variant]++, instanceMatrix)
+      if (instancePosition.distanceTo(this.eye) < TRAFFIC_LOD_METERS) fleet[variant].setMatrixAt(variantCounts[variant]++, instanceMatrix)
+      else this.trafficFarMeshes[variant].setMatrixAt(farCounts[variant]++, instanceMatrix)
     }
 
     fleet.forEach((mesh, variant) => {
-      mesh.count = variantCounts[variant]
+      const far = this.trafficFarMeshes[variant]
+      mesh.count = variantCounts[variant]; mesh.visible = mesh.count > 0
+      far.count = farCounts[variant]; far.visible = far.count > 0
       mesh.instanceMatrix.needsUpdate = true
+      far.instanceMatrix.needsUpdate = true
     })
   }
 
@@ -1910,12 +1922,13 @@ export class Cityscape {
       this.expresswayGroup = null
     }
 
-    for (const mesh of this.trafficMeshes) {
+    for (const mesh of [...this.trafficMeshes, ...this.trafficFarMeshes]) {
       mesh.dispose()
       mesh.geometry.dispose()
       this.group.remove(mesh)
     }
     this.trafficMeshes = []
+    this.trafficFarMeshes = []
     if (this.kenneyCarGeometries !== null) {
       disposeKenneyCarGeometryPack(this.kenneyCarGeometries)
       this.kenneyCarGeometries = null
@@ -1931,8 +1944,6 @@ export class Cityscape {
     this.patchMeshes = []
 
     for (const single of [
-      this.trees,
-      this.treeTrunks,
       this.utilityPoles,
       this.utilityWires,
       this.beacons,
@@ -1949,8 +1960,8 @@ export class Cityscape {
       }
     }
 
+    this.trees?.dispose()
     this.trees = null
-    this.treeTrunks = null
     this.utilityPoles = null
     this.utilityWires = null
     this.beacons = null
@@ -2134,12 +2145,13 @@ export class Cityscape {
       return
     }
 
-    for (const mesh of this.trafficMeshes) {
+    for (const mesh of [...this.trafficMeshes, ...this.trafficFarMeshes]) {
       mesh.dispose()
       mesh.geometry.dispose()
       this.group.remove(mesh)
     }
     this.trafficMeshes = []
+    this.trafficFarMeshes = []
 
     if (pack !== null) {
       // Stable per-car variants no longer depend on the array position.
@@ -2166,6 +2178,13 @@ export class Cityscape {
       this.trafficMeshes.push(mesh)
       this.group.add(mesh)
     }
+    for (const near of this.trafficMeshes) {
+      const far = new THREE.InstancedMesh(clusterGeometry(near.geometry, TRAFFIC_LOD_CELL_METERS), near.material, this.maxTraffic)
+      far.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      far.frustumCulled = false
+      this.trafficFarMeshes.push(far)
+      this.group.add(far)
+    }
     this.trafficKitBacked = wantKit
   }
 
@@ -2186,7 +2205,7 @@ export class Cityscape {
     this.trafficRoutes = []
 
     if (this.maxTraffic <= 0 || this.radius <= 0 || this.cityPlanRoads.length === 0) {
-      for (const mesh of this.trafficMeshes) {
+      for (const mesh of [...this.trafficMeshes, ...this.trafficFarMeshes]) {
         mesh.count = 0
       }
       return
@@ -2478,8 +2497,12 @@ export class Cityscape {
     })), radius, this.habitatType === 'ring' ? Infinity : streetTileRange(radius))
   }
 
-  /** Keep real street surfaces around the eye (rotating frame). */
-  updateStreetTiles(eye: THREE.Vector3) { this.streetTiles.update(eye) }
+  /** Keep real street surfaces and detailed trees around the eye (rotating frame). */
+  updateStreetTiles(eye: THREE.Vector3) {
+    this.eye.copy(eye)
+    this.streetTiles.update(eye)
+    this.trees?.update(eye)
+  }
 
   // Curved arc band hugging the inner wall, used for patches.
   private buildArcBandGeometry(
@@ -2599,16 +2622,13 @@ export class Cityscape {
     }
 
     // Original broadleaf silhouettes: a trunk and three asymmetric crown
-    // lobes, sharing one 120-triangle geometry and the existing two batches.
-    const crownGeometry = createLandscapeCrown()
+    // lobes. Few stand within a few hundred metres; the rest are a handful of
+    // pixels and use the coarser crowns.
     const trunkGeometry = new THREE.CylinderGeometry(0.06, 0.085, 1, 6)
     trunkGeometry.translate(0, 0.5, 0)
-    const mesh = new THREE.InstancedMesh(crownGeometry, this.treeMaterial, treePlan.length)
-    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage)
-    mesh.frustumCulled = false
-    const trunks = new THREE.InstancedMesh(trunkGeometry, this.trunkMaterial, treePlan.length)
-    trunks.instanceMatrix.setUsage(THREE.StaticDrawUsage)
-    trunks.frustumCulled = false
+    const farTrunkGeometry = new THREE.CylinderGeometry(0.06, 0.085, 1, 3, 1, true)
+    farTrunkGeometry.translate(0, 0.5, 0)
+    const crowns: THREE.Matrix4[] = [], trunkMatrices: THREE.Matrix4[] = [], colors: THREE.Color[] = [], positions: THREE.Vector3[] = []
 
     for (let index = 0; index < treePlan.length; index += 1) {
       const tree = treePlan[index]
@@ -2627,27 +2647,22 @@ export class Cityscape {
       const crown = tree.height * (0.62 + tree.tone * 0.16)
       instanceScale.set(crown, tree.height * 0.78, crown * (0.9 + tree.tone * 0.2))
       instanceMatrix.compose(instancePosition, instanceQuaternion, instanceScale)
-      mesh.setMatrixAt(index, instanceMatrix)
-      mesh.setColorAt(
-        index,
-        instanceColor.setHSL(0.24 + tree.tone * 0.09, 0.45, 0.22 + tree.tone * 0.14)
-      )
+      positions.push(instancePosition.clone())
+      crowns.push(instanceMatrix.clone())
+      colors.push(new THREE.Color().setHSL(0.24 + tree.tone * 0.09, 0.45, 0.22 + tree.tone * 0.14))
       instanceScale.set(tree.height * 0.16, tree.height * 0.62, tree.height * 0.16)
       instanceMatrix.compose(instancePosition, instanceQuaternion, instanceScale)
-      trunks.setMatrixAt(index, instanceMatrix)
+      trunkMatrices.push(instanceMatrix.clone())
     }
 
-    mesh.instanceMatrix.needsUpdate = true
-    trunks.instanceMatrix.needsUpdate = true
-
-    if (mesh.instanceColor !== null) {
-      mesh.instanceColor.needsUpdate = true
-    }
-
-    this.trees = mesh
-    this.treeTrunks = trunks
-    this.group.add(mesh)
-    this.group.add(trunks)
+    const crown = (geometry: THREE.BufferGeometry) => ({ geometry, material: this.treeMaterial, matrices: crowns, colors })
+    const trunk = (geometry: THREE.BufferGeometry) => ({ geometry, material: this.trunkMaterial, matrices: trunkMatrices })
+    this.trees = new InstanceLod(positions, TREE_LOD_METERS, [
+      [crown(createLandscapeCrown()), trunk(trunkGeometry)],
+      [crown(createDistantCrown(3)), trunk(farTrunkGeometry)],
+      [crown(createDistantCrown(1))]
+    ])
+    this.group.add(this.trees.group)
   }
 
   // A compact Japanese utility network around the spawn crossroads. Full-city
