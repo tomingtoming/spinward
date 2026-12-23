@@ -10,7 +10,9 @@ export type RiverTrafficLoop = {
   azimuth:number; axial:number; radius:number; points:Point[]; length:number; gates:Gate[]
   north:CityRoad; bridgeStart:number; bridgeEnd:number
 }
-const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+// Differences between two wrapped azimuths are nearly always in range already;
+// the trigonometry only runs across the seam.
+const wrap=(a:number)=>a>=-Math.PI&&a<=Math.PI?a:Math.atan2(Math.sin(a),Math.cos(a))
 const modulo=(a:number,n:number)=>(a%n+n)%n
 
 /** A real closed circuit: western avenue -> bridge -> eastern avenue -> an
@@ -99,25 +101,28 @@ export function sampleRiverTraffic(loop:RiverTrafficLoop,progress:number){
     cruise}
 }
 
-/** World-space following also sees cars merging from a different route. */
+/** World-space following also sees cars merging from a different route. `own`
+ * may be in `cars`: a car is never ahead of itself. Runs for every pair of cars
+ * every frame, so the heading is resolved once and the cheap tests go first. */
 export function trafficFollowingGap(own:TrafficPosition,cars:readonly TrafficPosition[],radius:number){
+  const sin=Math.sin(own.heading),cos=Math.cos(own.heading)
   let gap=Infinity
-  for(const v of cars){
-    if(Math.abs(v.height-own.height)>1)continue
-    const dx=wrap(v.azimuth-own.azimuth)*radius,dy=v.axial-own.axial
-    const along=dx*Math.sin(own.heading)+dy*Math.cos(own.heading),across=dx*Math.cos(own.heading)-dy*Math.sin(own.heading)
-    if(along>0&&Math.abs(across)<2.2)gap=Math.min(gap,along-2)
+  for(let i=0;i<cars.length;i++){
+    const v=cars[i]
+    if(v===own||Math.abs(v.height-own.height)>1)continue
+    const dx=wrap(v.azimuth-own.azimuth)*radius,dy=v.axial-own.axial,along=dx*sin+dy*cos
+    if(along>0&&along-2<gap&&Math.abs(dx*cos-dy*sin)<2.2)gap=along-2
   }
   return gap
 }
-export function riverTrafficYieldGap(loop:RiverTrafficLoop,progress:number,cars:readonly TrafficPosition[]){
+export function riverTrafficYieldGap(loop:RiverTrafficLoop,progress:number,cars:readonly TrafficPosition[],own?:TrafficPosition){
   const s=modulo(progress,loop.length)
   let gap=Infinity
   for(const gate of loop.gates){
     const ahead=gate.stop-s
     if(ahead<-.01||ahead>45)continue
     const busy=cars.some(v=>{
-      if(v.height>1)return false
+      if(v===own||v.height>1)return false
       const dx=wrap(v.azimuth-loop.azimuth)*loop.radius-gate.x,dy=v.axial-loop.axial-gate.y
       if(gate.crossing){
         if(Math.abs(Math.sin(v.heading-gate.heading))<.5)return false

@@ -1288,10 +1288,9 @@ export class Cityscape {
       if(!isTurn)gap=Math.min(gap,trafficPedestrianGap(snapshot[index],this.trafficPedestrian,this.radius,
         route.path?ahead=>sampleRiverTraffic(route.path!,route.motion!.progress+ahead):route.native?ahead=>route.native!.sample(previousAlong+route.direction*ahead,route.direction*route.laneOffset!,route.direction):undefined))
       if(route.path){
-        const others=snapshot.filter((_,i)=>i!==index)
-        gap=Math.min(gap,trafficFollowingGap(snapshot[index],others,this.radius),riverTrafficYieldGap(route.path,route.motion.progress,others))
+        gap=Math.min(gap,trafficFollowingGap(snapshot[index],snapshot,this.radius),riverTrafficYieldGap(route.path,route.motion.progress,snapshot,snapshot[index]))
       }else if(!isTurn){
-        gap=Math.min(gap,trafficFollowingGap(snapshot[index],route.native?snapshot.filter((_,i)=>i!==index):riverCars,this.radius))
+        gap=Math.min(gap,trafficFollowingGap(snapshot[index],route.native?snapshot:riverCars,this.radius))
       }
       if(junction&&!isTurn&&!route.path&&this.radius-route.surfaceRadius<1){
         const own=snapshot[index],turn=sampleNeighborhoodTurn(junction,this.turnMotion.progress)
