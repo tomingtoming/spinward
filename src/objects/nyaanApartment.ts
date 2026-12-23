@@ -1,7 +1,7 @@
 import contract from '../../assets/blender/nyaan-apartment.json'
 import type { CityBuilding } from './cityLayout'
 import type { BuildingInterior, InteriorPart } from './buildingInteriors'
-import type { AuthoredPilotSpec } from './cafePilot'
+import type { AuthoredPilotSpec } from './authoredPilot'
 
 export const NYAAN_APARTMENT = contract
 export const NYAAN_PILOT: AuthoredPilotSpec = {

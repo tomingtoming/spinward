@@ -17,7 +17,6 @@ import { CROSSWALK_LENGTH_METERS, CROSSWALK_SETBACK_METERS } from '../objects/in
 export type SurfacePoint = { azimuth: number; axial: number; groundHeight?: number; crosswalk?: boolean; coveredWalk?: boolean; curvedWalk?: boolean; riverWalk?: 'bridge' | 'upper' | 'ramp' | 'bank' }
 export const OUTING_DESTINATIONS = [
   { id: 'guide-square', label: 'Central Square' },
-  { id: 'guide-cafe', label: 'Café' },
   { id: 'guide-park', label: 'Park' },
   { id: 'guide-car', label: 'Your car' },
   { id: 'guide-river', label: 'Riverside' },

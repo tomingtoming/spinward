@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CAFE_PILOT, LOBBY_PILOT, matchesAuthoredPilot, cafePilotPoint } from '../objects/cafePilot'
+import { LOBBY_PILOT, matchesAuthoredPilot, pilotPoint } from '../objects/authoredPilot'
 import type { BuildingInterior } from '../objects/buildingInteriors'
 import {refreshPlayerCollider, resetPlayerToGrounded, type PlayerTraversalState } from './playerTraversal'
 
@@ -16,19 +16,19 @@ type SeatFrame = { radius: number; frameAngle: number; omega: number }
 const distance = (a: { azimuth: number; axialPosition: number }, b: { azimuth: number; axialPosition: number }, radius: number) =>
   Math.hypot(Math.atan2(Math.sin(a.azimuth-b.azimuth),Math.cos(a.azimuth-b.azimuth))*radius,a.axialPosition-b.axialPosition)
 
-// Only certified benches in the two authored pilot rooms. Their aisle anchors
+// Only certified benches in the authored lobby. Their aisle anchors
 // remain outside every solid furnishing; neither asset loading nor LOD owns them.
 export function planRoomSeats(interiors: Iterable<BuildingInterior>, radius: number): RoomSeat[] {
   const result: RoomSeat[]=[]
-  for(const i of interiors)for(const spec of [CAFE_PILOT,LOBBY_PILOT]) {
+  for(const i of interiors)for(const spec of [LOBBY_PILOT]) {
     if(!matchesAuthoredPilot(i,radius,spec))continue
     const point=(x:number,z:number)=>{
-      const p=cafePilotPoint(i,radius,new THREE.Vector3(x,0,z))
+      const p=pilotPoint(i,radius,new THREE.Vector3(x,0,z))
       return {azimuth:Math.atan2(p.z,p.x),axialPosition:p.y}
     }
     for(const side of [-1,1]) {
       const x=side*(i.frontage/2-1.4)
-      result.push({id:`${spec.id}-${side}`,label:spec.id==='cafe'?'Cafe bench':'Lobby bench',radius,
+      result.push({id:`${spec.id}-${side}`,label:'Lobby bench',radius,
         ...point(x-side*.38,-.1),exit:point(x-side*1.45,-.1)})
     }
   }

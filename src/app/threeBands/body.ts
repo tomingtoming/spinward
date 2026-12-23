@@ -30,7 +30,7 @@ export class ThreeBandBody {
       ? canonicalToCity.clone().invert().multiply(camera.matrixWorld) : undefined
     this.view.update({ radius: walker.radius, azimuth: walker.angle, axial: p.y + walker.sample.anchor.local[1],
       groundHeight: p.h, heading: -p.yaw, grounded: walker.grounded, enabled: true, deltaSeconds: dt,
-      seat: null, holding: false, indoors: movingSupport, tracked, airborneView, movingSupport })
+      seat: null, indoors: movingSupport, tracked, airborneView, movingSupport })
     this.root.quaternion.copy(rotation); this.root.updateMatrixWorld(true)
   }
 }

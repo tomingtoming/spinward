@@ -31,7 +31,6 @@ Default habitat is *Izma Colony* (3.2 km radius, 40 km long, 1 g). **What is sim
 | Free-fly | `F` | A | hold Jump |
 | Drive | `E` next to the parked rover | — | Drive button next to the rover |
 | Sit / stand | `E` by a usable bench | — | Sit / Stand up button |
-| Coffee | `C` at the self-service counter or while holding a cup | — | contextual coffee button |
 | Share | Link `L` · Photo `P` | — | Link · Photo |
 
 ![A thrown ball curves to the side; a dashed line shows the same throw on Earth](docs/img/coriolis-ghost.jpg)
@@ -48,12 +47,12 @@ Only Ball shots from near the
 starting point count. The ring is a visual scoring gate, not a solid obstacle.
 Travel → Surface returns you to the throwing area.
 
-Public buildings with an **OPEN · WALK IN** sign can be entered. Explore cafes,
+Public buildings with an **OPEN · WALK IN** sign can be entered. Explore shops,
 through-passages and courtyards across the city; look up from a courtyard to see
 the opposite neighbourhood overhead. Exterior and interior detail stream
 independently, while walls and doorways keep the same collision shape.
 The **Places** menu (inside **Travel** on phones) offers the current city's
-café, courtyard, apartment, market street and park where available. It arrives at a
+courtyard, apartment, market street and park where available. It arrives at a
 real entrance, ready to walk. Travel also leaves a rover or bench before moving.
 The park has a short garden loop and two usable benches among the trees.
 **Sound on/off** (inside **More** on phones) or **M** toggles audio. Hidden

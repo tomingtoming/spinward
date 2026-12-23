@@ -62,7 +62,7 @@ bug: please open an issue.
   are gameplay values. Experiment mode retains the original acceleration,
   contact friction and 178 m/s limit, including cancelling the wall's motion.
   Changing modes never instantly discards existing street-mode overspeed.
-- One usable car remains where it was left. Central Square, the café and park
+- One usable car remains where it was left. Central Square and the park
   have reserved kerb bays when suitable slots exist. A deliberate Park action
   assists alignment within two metres, below 0.6 m/s, already parallel to the
   bay. Street-mode dismounts require a near stop and a clear pavement within
@@ -163,7 +163,7 @@ bug: please open an issue.
   high floors are lighter than the surface. Building massing and height caps
   are art-directed, not a structural simulation or evidence that taller
   buildings are structurally feasible.
-- Selected public buildings contain ground-floor cafes, passages or open
+- Selected public buildings contain ground-floor shops, passages or open
   courtyards. Their walls, lintels, ceilings and major furniture share geometry
   with streamed player colliders and analytic ball collision. Detail changes
   do not change contact. [Scope and limits](building-interiors.md).

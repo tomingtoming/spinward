@@ -2,15 +2,14 @@ import {expect,test} from 'bun:test'
 import {readFileSync} from 'node:fs'
 import * as THREE from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import cafe from '../../assets/blender/cafe-pilot.json'
 import lobby from '../../assets/blender/lobby-pilot.json'
 import {createBuildingInterior} from './buildingInteriors'
 import type {CityBuilding} from './cityLayout'
 import {roomPresence,roomDressingOpacity} from './roomExperience'
 import {computeAmbienceMix} from '../app/ambienceMix'
 
-for(const contract of [cafe,lobby]) {
- const i=createBuildingInterior(contract.interior.building as CityBuilding,contract===cafe?'cafe':'passage'),b=i.building,front=b.front!,radius=3200
+for(const contract of [lobby]) {
+ const i=createBuildingInterior(contract.interior.building as CityBuilding,'passage'),b=i.building,front=b.front!,radius=3200
  const at=(x:number,z:number,y=1)=>{
   const az=b.azimuth+(front.axis==='tangent'?front.side*z:-front.side*x)/radius
   const ax=b.axial+(front.axis==='tangent'?front.side*x:front.side*z)
@@ -51,7 +50,7 @@ test('Blender dressing is bounded to rooms and leaves the existing door paths cl
  expect(bytes.byteLength).toBeLessThan(450_000)
  const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
  gltf.scene.updateMatrixWorld(true)
- for(const [name,contract,budget] of [['cafe',cafe,4600],['lobby',lobby,2300]] as const) {
+ for(const [name,contract,budget] of [['lobby',lobby,2300]] as const) {
   const model=gltf.scene.getObjectByName(`${name}_room_dressing`)!
   expect(model).toBeDefined()
   const box=new THREE.Box3().setFromObject(model),room=contract.interior
@@ -62,7 +61,7 @@ test('Blender dressing is bounded to rooms and leaves the existing door paths cl
   expect(triangles).toBeLessThanOrEqual(budget)
   for(const x of [-1.5,0,1.5])for(const y of [.3,1.6,3.0]){
    const ray=new THREE.Raycaster(new THREE.Vector3(x,y,room.depth/2+1),new THREE.Vector3(0,0,-1))
-   expect(ray.intersectObject(model,true)[0]?.distance??Infinity).toBeGreaterThan(name==='cafe'?5:room.depth+2)
+   expect(ray.intersectObject(model,true)[0]?.distance??Infinity).toBeGreaterThan(room.depth+2)
   }
  }
 })

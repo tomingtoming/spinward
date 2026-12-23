@@ -27,11 +27,10 @@ import { trafficPedestrianGap, type TrafficPedestrian } from './trafficPedestria
 import { planTrafficRoadSpans, remapTrafficMotion, trafficRoadKey, trafficRoadSeed, type TrafficRoadSpan } from './trafficRoadSpans'
 import { createTrafficSignalIndex, routeTrafficSignals, trafficSignalGap, type TrafficSignalStop } from './intersectionSignals'
 import { planNyaanApartment } from './nyaanApartment'
-import { planCoffeeStation, type CoffeeStation } from '../app/coffeeService'
 import { NeighborhoodFronts, neighborhoodPoint, matchNeighborhoodLot } from './neighborhoodFronts'
 import { planRoomSeats, type RoomSeat } from '../app/roomSeating'
 import { BuildingInteriorLayer } from './buildingInteriorLayer'
-import { LOBBY_PILOT, matchesAuthoredPilot } from './cafePilot'
+import { LOBBY_PILOT, matchesAuthoredPilot } from './authoredPilot'
 import { planBuildingInteriors, interiorCollisionBuildings, type BuildingInterior } from './buildingInteriors'
 import * as THREE from 'three'
 import { OldTownBlock } from './oldTownBlock'
@@ -641,7 +640,6 @@ export class Cityscape {
   private rainArcs: RainArcRoof[] = []
   private readonly interiorLayer = new BuildingInteriorLayer(this.group)
   private readonly neighborhoodFronts = new NeighborhoodFronts(this.group)
-  private coffeeStation: CoffeeStation | null = null
   private roomSeats: RoomSeat[] = []
   private seats: RoomSeat[] = []
   private interiors = new Map<CityBuilding, BuildingInterior>()
@@ -1512,7 +1510,6 @@ export class Cityscape {
     this.roomSeats = planRoomSeats(this.interiors.values(), radius)
     this.seats = [...this.roomSeats, ...this.civicDetails.seats, ...this.riverLayer.seats, ...this.oldTownCourt.plan.seats]
     this.civicDetails.lamps.push(...this.riverLayer.lamps)
-    this.coffeeStation = planCoffeeStation(this.interiors.values(), radius)
     this.collisionBuildings = plan.buildings.flatMap((building) => {
       const authored=cityBlockSpec(building,radius)
       if(authored)return cityBlockCollision(building,authored,radius)
@@ -1607,7 +1604,6 @@ export class Cityscape {
   getPublicPark() { return this.civicDetails.park }
   getPublicUnderpass() { return this.civicDetails.underpass }
   getParkLamps() { return this.civicDetails.lamps }
-  getCoffeeStation() { return this.coffeeStation }
   getRiverDistrict() { return this.riverDistrict }
   private carShareBays:readonly CarShareBay[]=[]
   getCarShareBays(){return this.carShareBays}
@@ -1680,14 +1676,6 @@ export class Cityscape {
       const orientation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(forward.clone().cross(up), up, forward.clone().negate()))
       return { azimuth, axial, orientation }
     }
-    if (kind === 'coffee' && this.coffeeStation) {
-      const station = this.coffeeStation, front = station.interior.building.front!
-      const up = new THREE.Vector3(-Math.cos(station.azimuth), 0, -Math.sin(station.azimuth))
-      const forward = front.axis === 'axial' ? new THREE.Vector3(0, -front.side, 0)
-        : new THREE.Vector3(Math.sin(station.azimuth) * front.side, 0, -Math.cos(station.azimuth) * front.side)
-      const orientation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(forward.clone().cross(up), up, forward.clone().negate()))
-      return { azimuth: station.azimuth, axial: station.axialPosition, orientation }
-    }
     if (kind === 'shops') {
       const b = matchNeighborhoodLot(this.cityPlanBuildings, this.radius)
       if (!b) return null
@@ -1698,7 +1686,7 @@ export class Cityscape {
       return { azimuth, axial: p.y, orientation }
     }
     if (kind !== 'cafe' && kind !== 'passage' && kind !== 'court' && kind !== 'lobby' && kind !== 'nyaan') return null
-    const interior = (kind === 'cafe' ? this.coffeeStation?.interior : null) ?? [...this.interiors.values()].filter(i => kind === 'lobby'
+    const interior = [...this.interiors.values()].filter(i => kind === 'lobby'
       ? matchesAuthoredPilot(i, this.radius, LOBBY_PILOT) : i.kind === (kind === 'nyaan' ? 'apartment' : kind))
       .sort((a, b) => getBuildingSurfaceDistance(this.radius, 0, 0, a.building.azimuth, a.building.axial) -
         getBuildingSurfaceDistance(this.radius, 0, 0, b.building.azimuth, b.building.axial))[0]
@@ -1893,7 +1881,6 @@ export class Cityscape {
     this.interiors.clear()
     this.roomSeats = []
     this.seats = []
-    this.coffeeStation = null
     this.streetAccessLayer.clear()
     this.clearRoadTiles()
     this.carShareBays=[]

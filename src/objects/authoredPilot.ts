@@ -1,21 +1,16 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import contract from '../../assets/blender/cafe-pilot.json'
 import lobbyContract from '../../assets/blender/lobby-pilot.json'
 import type { BuildingInterior, InteriorPart } from './buildingInteriors'
 import { wrapBuildingAngleToPi } from './buildingLod'
 
 export type AuthoredPilotSpec = {
-  id: 'cafe' | 'lobby' | 'nyaan'
+  id: 'lobby' | 'nyaan'
   radius: number
   kind: BuildingInterior['kind']
-  building: typeof contract.interior.building
+  building: typeof lobbyContract.interior.building
   asset: string
   nodePrefix: string
-}
-export const CAFE_PILOT: AuthoredPilotSpec = {
-  id: 'cafe', radius: contract.habitat.radius, kind: 'cafe', building: contract.interior.building,
-  asset: '/assets/buildings/cafe-pilot-runtime.glb', nodePrefix: 'cafe_runtime_lod'
 }
 export const LOBBY_PILOT: AuthoredPilotSpec = {
   id: 'lobby', radius: lobbyContract.habitat.radius, kind: 'passage', building: lobbyContract.interior.building,
@@ -29,11 +24,7 @@ export function matchesAuthoredPilot(interior: BuildingInterior, radius: number,
     b.front?.axis === target.front.axis && b.front.side === target.front.side &&
     (['azimuth', 'axial', 'width', 'depth', 'height'] as const).every(key => Math.abs(b[key] - target[key]) < 1e-6)
 }
-export function matchesCafePilot(interior: BuildingInterior, radius: number) {
-  return matchesAuthoredPilot(interior, radius, CAFE_PILOT)
-}
-
-export function cafePilotDistance(interior: BuildingInterior, radius: number, azimuth: number, axial: number, altitude: number) {
+export function pilotDistance(interior: BuildingInterior, radius: number, azimuth: number, axial: number, altitude: number) {
   const b = interior.building
   return Math.hypot(
     Math.max(0, Math.abs(wrapBuildingAngleToPi(azimuth - b.azimuth) * radius) - b.width / 2),
@@ -42,7 +33,7 @@ export function cafePilotDistance(interior: BuildingInterior, radius: number, az
 }
 
 // Same front-local convention as interiorPartBuilding, including cylinder curvature.
-export function cafePilotPoint(interior: BuildingInterior, radius: number, point: THREE.Vector3) {
+export function pilotPoint(interior: BuildingInterior, radius: number, point: THREE.Vector3) {
   const b = interior.building, front = b.front!
   const tangent = front.axis === 'tangent' ? front.side * point.z : -front.side * point.x
   const axial = front.axis === 'tangent' ? front.side * point.x : front.side * point.z
@@ -50,11 +41,11 @@ export function cafePilotPoint(interior: BuildingInterior, radius: number, point
   return point.set(Math.cos(azimuth) * (radius - point.y), b.axial + axial, Math.sin(azimuth) * (radius - point.y))
 }
 
-export type CafeLod = 0 | 1 | 2
+export type PilotLod = 0 | 1 | 2
 
 // Distances are from the complete envelope, with 20% exit hysteresis.
 // No upper cutoff here: Cityscape retains ownership of the coarse near grid.
-export function selectCafeLod(distance: number, previous: CafeLod = 2): CafeLod {
+export function selectPilotLod(distance: number, previous: PilotLod = 2): PilotLod {
   if (distance <= (previous === 0 ? 30 : 25)) return 0
   if (distance <= (previous <= 1 ? 144 : 120)) return 1
   return 2
@@ -70,18 +61,18 @@ export class AuthoredBuildingPilot {
   private disposed = false
   private radius = 1
   private daylight = 1
-  private level: CafeLod | -1 = -1
-  private selection: CafeLod = 2
+  private level: PilotLod | -1 = -1
+  private selection: PilotLod = 2
   private groups = [new THREE.Group(), new THREE.Group(), new THREE.Group()]
   private fades = this.groups.map(() => ({ fraction: { value: 1 }, inverse: { value: 0 } }))
-  private transition: { from: CafeLod; to: CafeLod; started: number } | null = null
+  private transition: { from: PilotLod; to: PilotLod; started: number } | null = null
   private readonly params = new URLSearchParams(window.location.search)
   private readonly enabled: boolean
-  private readonly forced: CafeLod | null
-  constructor(parent: THREE.Group, private readonly invalidate: () => void, private readonly spec: AuthoredPilotSpec = CAFE_PILOT) {
+  private readonly forced: PilotLod | null
+  constructor(parent: THREE.Group, private readonly invalidate: () => void, private readonly spec: AuthoredPilotSpec) {
     this.enabled = this.params.get(`${spec.id}Model`) !== '0'
     const forced = this.params.get(`${spec.id}Lod`)
-    this.forced = this.params.has('debug') && /^[012]$/.test(forced ?? '') ? Number(forced) as CafeLod : null
+    this.forced = this.params.has('debug') && /^[012]$/.test(forced ?? '') ? Number(forced) as PilotLod : null
     this.group.name = `blender-${spec.id}-pilot`
     this.group.visible = false
     this.groups.forEach((group, i) => { group.name = `${spec.id}-lod-${i}`; group.visible = false; this.group.add(group) })
@@ -111,7 +102,7 @@ export class AuthoredBuildingPilot {
     this.clearGeometry()
     if (!this.interior) return
     const interior = this.interior
-    const origin = cafePilotPoint(interior, this.radius, new THREE.Vector3())
+    const origin = pilotPoint(interior, this.radius, new THREE.Vector3())
     this.group.position.copy(origin)
     this.sources.forEach((source, level) => {
       if (!source) return
@@ -123,7 +114,7 @@ export class AuthoredBuildingPilot {
         const positions = geometry.getAttribute('position'), point = new THREE.Vector3()
         for (let i = 0; i < positions.count; i++) {
           point.fromBufferAttribute(positions, i)
-          cafePilotPoint(interior, this.radius, point).sub(origin)
+          pilotPoint(interior, this.radius, point).sub(origin)
           positions.setXYZ(i, point.x, point.y, point.z)
         }
         geometry.computeVertexNormals(); geometry.computeBoundingSphere()
@@ -132,14 +123,14 @@ export class AuthoredBuildingPilot {
           if (material) return material
           material = sourceMaterial.clone()
           material.onBeforeCompile = shader => {
-            shader.uniforms.cafeFraction = this.fades[level].fraction
-            shader.uniforms.cafeInverse = this.fades[level].inverse
-            shader.fragmentShader = 'uniform float cafeFraction; uniform float cafeInverse;\n' + shader.fragmentShader
+            shader.uniforms.pilotFraction = this.fades[level].fraction
+            shader.uniforms.pilotInverse = this.fades[level].inverse
+            shader.fragmentShader = 'uniform float pilotFraction; uniform float pilotInverse;\n' + shader.fragmentShader
             shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-              float cafeNoise = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
-              if (cafeInverse < 0.5 ? cafeNoise >= cafeFraction : cafeNoise < cafeFraction) discard;`)
+              float pilotNoise = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+              if (pilotInverse < 0.5 ? pilotNoise >= pilotFraction : pilotNoise < pilotFraction) discard;`)
           }
-          material.customProgramCacheKey = () => 'cafe-lod-dither-v1'
+          material.customProgramCacheKey = () => 'pilot-lod-dither-v1'
           materials.set(sourceMaterial, material)
           return material
         }
@@ -152,11 +143,11 @@ export class AuthoredBuildingPilot {
   }
   update(azimuth: number, axial: number, altitude: number) {
     const previous = this.level
-    const distance = this.interior ? cafePilotDistance(this.interior, this.radius, azimuth, axial, altitude) : Infinity
-    const wanted = this.forced ?? selectCafeLod(distance, this.selection)
+    const distance = this.interior ? pilotDistance(this.interior, this.radius, azimuth, axial, altitude) : Infinity
+    const wanted = this.forced ?? selectPilotLod(distance, this.selection)
     this.selection = wanted
-    let next: CafeLod | -1 = this.interior && this.groups[wanted].children.length ? wanted : -1
-    // Keep the original procedural cafe if a needed distant model fails. A
+    let next: PilotLod | -1 = this.interior && this.groups[wanted].children.length ? wanted : -1
+    // Keep the original procedural room if a needed distant model fails. A
     // high-detail fallback is bounded to the old 144m pilot promotion range.
     if (next < 0 && this.interior && distance <= 144 && this.groups[0].children.length) next = 0
     if (next !== previous) {

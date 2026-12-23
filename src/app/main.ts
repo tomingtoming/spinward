@@ -9,9 +9,6 @@ import { NeighborhoodLife } from '../objects/neighborhoodLife'
 import { PlayerBodyView } from '../objects/playerBodyView'
 import { sampleTrackedBodyPose } from '../xr/trackedBodyPose'
 import { StreetWalkers } from '../objects/streetWalkers'
-import { CoffeeService } from './coffeeService'
-import { CoffeeServiceView } from '../objects/coffeeServiceView'
-import { createCoffeeAction } from '../ui/coffeeAction'
 import { RoomSeating, nearestRoomSeat } from './roomSeating'
 import { RailRide } from './railRide'
 import { ColonyRail } from '../objects/colonyRail'
@@ -814,7 +811,7 @@ export const bootstrapApp = async () => {
     }
     const train = nearbyTrain()
     if (!train || !rail.service || !railRide.enter(rail.service, train, playerTraversal, seatFrame())) return false
-    journey.cancel(); coffeeService.reset(); desktopLookControls.cancelHeldInput(); mobileControls?.cancelHeldInput()
+    journey.cancel(); desktopLookControls.cancelHeldInput(); mobileControls?.cancelHeldInput()
     reportTour('tram')
     audio.unlock(); audio.playClick(); vibrate(12)
     return true
@@ -840,8 +837,6 @@ export const bootstrapApp = async () => {
     window.innerHeight - dock.root.getBoundingClientRect().top,
     mobileControls?.getReservedBottomHeight() ?? 0
   ))
-  const coffeeService = new CoffeeService()
-  const coffeeView = new CoffeeServiceView(cityscape.group, camera)
   const neighborhoodLife = new NeighborhoodLife(cityscape.group, cityscape)
   const playerBodyView = new PlayerBodyView(cityscape.group)
   const streetWalkers = new StreetWalkers(cityscape.group, quality.tier === 'desktop' ? 8 : 4)
@@ -849,17 +844,6 @@ export const bootstrapApp = async () => {
   const bodyFrameInverse = new THREE.Matrix4()
   const airborneBodyView = new THREE.Matrix4()
   let bodyHeading = 0
-  const coffeeContext = () => ({ station: cityscape.getCoffeeStation(), player: playerTraversal,
-    radius: habitatConfig.radius, blocked: drive.driving || renderer.xr.isPresenting })
-  const activateCoffee = () => {
-    if (!coffeeService.activate(coffeeContext())) return
-    audio.unlock(); audio.playClick()
-  }
-  const coffeeAction = createCoffeeAction(activateCoffee, () => Math.max(
-    roomAction.getReservedBottomHeight(),
-    window.innerHeight - dock.root.getBoundingClientRect().top,
-    mobileControls?.getReservedBottomHeight() ?? 0
-  ))
   drive.rebuild({ rapier, world: physicsWorld, units: getUnits() })
   const driveKeys = { forward: false, back: false, left: false, right: false, brake: false }
 
@@ -875,12 +859,12 @@ export const bootstrapApp = async () => {
         const square=centralPlazaArrival(habitatConfig.radius)
         outingDestinations.set('guide-square',{label:'Central Square',entrance:{azimuth:square.azimuth,axial:square.axialPosition},bay})
         const bays=[bay]
-        for(const kind of ['cafe','park'] as const) {
+        for(const kind of ['park'] as const) {
           const entrance=cityscape.getInteriorVisit(kind)
           if(!entrance)continue
           const parking=planCarShareBay(plan,habitatConfig.radius,{azimuth:entrance.azimuth,axialPosition:entrance.axial},bays)
-          outingDestinations.set(`guide-${kind}`,{label:kind==='cafe'?'Café':'Park',entrance,bay:parking})
-          if(parking){const station=new CarShareStation();station.configure(parking,habitatConfig.radius,kind==='cafe'?'Café · 02':'Park · 03');nearLayer.add(station.group);destinationStations.push(station);bays.push(parking)}
+          outingDestinations.set(`guide-${kind}`,{label:'Park',entrance,bay:parking})
+          if(parking){const station=new CarShareStation();station.configure(parking,habitatConfig.radius,'Park · 02');nearLayer.add(station.group);destinationStations.push(station);bays.push(parking)}
         }
         const gardenEntrance=cityscape.getInteriorVisit('garden')
         if(gardenEntrance)outingDestinations.set('guide-garden',{label:'Garden street',entrance:gardenEntrance,bay:null})
@@ -1173,7 +1157,6 @@ export const bootstrapApp = async () => {
 
   const rebuildPlayerTraversal = (respawnMode: 'inner-wall' | 'axis-end' = 'inner-wall') => {
     railRide.cancel(playerTraversal)
-    coffeeService.reset()
     playerTraversal = rebuildPlayerTraversalRuntime(
       {
         playerTraversal,
@@ -1304,7 +1287,6 @@ export const bootstrapApp = async () => {
     if (drive.driving) drive.exit()
     roomSeating.leave(playerTraversal, seatFrame())
     roomSeating.stepDeparture(1)
-    coffeeService.reset()
     desktopLookControls.cancelHeldInput()
     desktopLookControls.cancelIntroReveal()
     desktopLookControls.setInertialLook(false)
@@ -2206,11 +2188,6 @@ export const bootstrapApp = async () => {
       return
     }
 
-    if (event.code === 'KeyC') {
-      activateCoffee()
-      return
-    }
-
     if (event.code === 'KeyE') {
       if (toggleRailRide()) return
       if (toggleRoomSeat()) return
@@ -2953,7 +2930,7 @@ export const bootstrapApp = async () => {
     const turn=Math.abs(outingAngle)<.35?'Ahead':Math.abs(outingAngle)>2.6?'Behind':outingAngle>0?'Right':'Left'
     outingDetail=journey.status==='unavailable'?(journey.action?.startsWith('guide-metro-')?'Start at Tokyo, Takebashi or Suidobashi via Places.':'No local route · move nearer a street')
       : journey.status==='arrived'&&journey.action?.startsWith('guide-metro-')?`${journey.label} · arrived`
-      : journey.status==='arrived'?(drive.driving?'Brake in the bay, then Park':journey.action==='guide-car'?'Your car is here · E to enter':journey.action==='guide-cafe'?'Café entrance · step inside for coffee':journey.action==='guide-park'?'Park entrance · follow the path to a bench':journey.action==='guide-garden'?'Garden street · follow the bend':journey.action==='guide-river'?'Riverside · follow the water to a bench':'Central Square · welcome back')
+      : journey.status==='arrived'?(drive.driving?'Brake in the bay, then Park':journey.action==='guide-car'?'Your car is here · E to enter':journey.action==='guide-park'?'Park entrance · follow the path to a bench':journey.action==='guide-garden'?'Garden street · follow the bend':journey.action==='guide-river'?'Riverside · follow the water to a bench':'Central Square · welcome back')
       : `${turn} ${Math.ceil(journey.nextDistance)} m · ${Math.ceil(journey.remaining)} m ${drive.driving?'to parking':'on foot'}`
     if(journey.status==='active' && !drive.driving && journey.points[journey.index]?.crosswalk &&
       (journey.nextDistance<12 || journey.points[journey.index-1]?.crosswalk))
@@ -2964,7 +2941,6 @@ export const bootstrapApp = async () => {
       outingDetail=`${turn} ${Math.ceil(journey.nextDistance)} m · ${journey.action?.startsWith('guide-metro-')?'Bridge crossing':{bridge:'Bridge sidewalk',upper:'Upper promenade',ramp:'Riverside ramp',bank:'Riverside walk'}[journey.points[journey.index].riverWalk!]}`
     else if(journey.status==='active' && !drive.driving && journey.points[journey.index]?.curvedWalk)
       outingDetail=`${turn} · ${Math.ceil(journey.remaining)} m on foot`
-    if(journey.status==='arrived' && !drive.driving && journey.action==='guide-cafe' && cityscape.sampleRoomEnvironment(outingSurface.azimuth,outingSurface.axialPosition,playerTraversal.groundHeight).cafe>.5)outingDetail=coffeeService.phase==='holding'?'Enjoy your coffee · Your car in Places':'You are inside · coffee at the counter'
     if(journey.status==='arrived' && journey.action==='guide-park' && roomSeating.seat)outingDetail='Take a break · Your car in Places'
     if(outingCanPark)outingDetail='Bay reached · Park to step out'
     dock.driving.parentElement!.hidden = !drive.driving
@@ -3127,7 +3103,7 @@ export const bootstrapApp = async () => {
       carrierRadial >= habitatConfig.radius - atmosphereDepth - 1
     const roomEnvironment = carrierInAir
       ? cityscape.sampleRoomEnvironment(Math.atan2(carrierRotatingPosition.z, carrierRotatingPosition.x), carrierRotatingPosition.y, habitatConfig.radius - carrierRadial)
-      : { cafe: 0, lobby: 0, shelter: 0 }
+      : { lobby: 0, shelter: 0 }
     sampleRainField(
       carrierRotatingPosition,
       omega,
@@ -3293,7 +3269,7 @@ export const bootstrapApp = async () => {
       xrDetail: xrDetailGovernor.diagnostics(),
       tour: tourGuide.activeEvent,
       mode: playerTraversal.mode,
-      room: { ...roomEnvironment, coffee: { phase: coffeeService.phase, servings: coffeeService.servings, sipRemaining: coffeeService.sipRemaining }, audio: audio.roomAudioState, seat: roomSeating.seat?.id ?? null,
+      room: { ...roomEnvironment, audio: audio.roomAudioState, seat: roomSeating.seat?.id ?? null,
         seats: cityscape.getSeats(), bodyEnabled: playerTraversal.physics?.freeFlyBody.isEnabled(),
         sensor: playerTraversal.physics?.freeFlyBody.collider(0).isSensor() },
       neighborhood: neighborhoodLife.group.userData,
@@ -3340,10 +3316,6 @@ export const bootstrapApp = async () => {
     roomAction.update(nearSeat?.label ?? null, !!roomSeating.seat, renderer.xr.isPresenting, isTouchDevice(),
       railRide.prompt() ?? (nearTrain ? `Board tram · ${nearTrain.next.name}` :
         drive.driving ? (drive.mode==='street' && drive.lastSpeed>.8 ? 'Brake before leaving' : driveExitHint || 'Leave car') : nearCar ? 'Use car share' : null))
-    const coffeeCtx = coffeeContext()
-    coffeeService.update(deltaSeconds, coffeeCtx)
-    coffeeAction.update(coffeeService.prompt(coffeeCtx), isTouchDevice())
-    coffeeView.update(coffeeService, coffeeCtx.station, !coffeeCtx.blocked && playerTraversal.mode === 'grounded', roomEnvironment.cafe > 0, coffeeAction.getReservedBottomHeight())
 
     camera.updateWorldMatrix(true, false)
     cityscape.group.updateWorldMatrix(true, false)
@@ -3360,7 +3332,7 @@ export const bootstrapApp = async () => {
       radius: habitatConfig.radius, azimuth: bodyAzimuth, axial: trackedBody?.axial ?? playerTraversal.surface.axialPosition,
       groundHeight: playerTraversal.groundHeight, heading: bodyHeading, grounded: playerTraversal.mode === 'grounded',
       enabled: !drive.driving && (!renderer.xr.isPresenting || !!trackedBody), visible: bootParams.get('body') !== '0', deltaSeconds,
-      seat: roomSeating.seat, holding: coffeeService.phase === 'holding' && playerTraversal.mode === 'grounded',
+      seat: roomSeating.seat,
       movingSupport: railRide.riding,
       indoors: roomEnvironment.shelter > .5, tracked: trackedBody,
       airborneView: playerTraversal.mode === 'free-fly' && !renderer.xr.isPresenting
@@ -3374,7 +3346,6 @@ export const bootstrapApp = async () => {
       model.visible = !((index === 0 || index === 1) && trackedBody?.hands[index] && playerBodyView.group.visible && playerBodyView.group.userData.ready)
     }
     if (stepped) audio.playFootstep(roomEnvironment, playerBodyView.motion.speed)
-    if (playerBodyView.hand.parent !== coffeeView.held) coffeeView.held.add(playerBodyView.hand)
 
     if (mobileControls !== null) {
       mobileControls.update(renderer.xr.isPresenting)
@@ -3383,8 +3354,8 @@ export const bootstrapApp = async () => {
     arMode?.update(renderer, renderer.xr.isPresenting)
     const activeTourCard = stepTourGuide(tourGuide, deltaSeconds)
     // Let the current room action teach itself. The large generic welcome
-    // card otherwise covers the held cup and the seated body on portrait screens.
-    const roomInteraction = !!roomSeating.seat || railRide.riding || coffeeService.phase !== 'idle'
+    // card otherwise covers the seated body on portrait screens.
+    const roomInteraction = !!roomSeating.seat || railRide.riding
     const practiceCard = !drive.driving && !roomInteraction ? throwTarget.getCard(rotatingCameraPosition, selectedProjectile === 'ball') : null
     const loadingCard = colonyMotion.card
     const visibleTourCard = loadingCard ?? practiceCard ?? (roomInteraction && tourGuide.activeEvent === 'start' ? null : activeTourCard)
@@ -3399,7 +3370,7 @@ export const bootstrapApp = async () => {
       camera: desktopUiCamera,
       deltaSeconds: wallDelta,
       xrActive: renderer.xr.isPresenting,
-      bottomClearancePx: Math.max(mobileControls?.getReservedBottomHeight() ?? 0, roomAction.getReservedBottomHeight(), coffeeAction.getReservedBottomHeight())
+      bottomClearancePx: Math.max(mobileControls?.getReservedBottomHeight() ?? 0, roomAction.getReservedBottomHeight())
     })
     if (bloomComposer !== null && bloomRenderPass !== null && !renderer.xr.isPresenting) {
       // Instructions are an overlay: keep their letters out of the world's
@@ -3503,14 +3474,12 @@ export const bootstrapApp = async () => {
     mobileControls?.dispose()
     fullscreenToggle?.dispose()
     roomAction.dispose()
-    coffeeAction.dispose()
     playerBodyView.dispose()
     railRide.cancel(playerTraversal)
     railColliders.dispose()
     rail.dispose()
     streetWalkers.dispose()
     neighborhoodLife.dispose()
-    coffeeView.dispose()
     hud.destroy()
     beatBar.destroy()
     shareBar.destroy()

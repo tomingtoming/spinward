@@ -8,7 +8,7 @@ import type { TrackedBodyPose } from '../xr/trackedBodyPose'
 export type PlayerBodyFrame = {
   radius: number; azimuth: number; axial: number; groundHeight: number
   heading: number; grounded: boolean; enabled: boolean; visible?: boolean; deltaSeconds: number
-  seat: RoomSeat | null; holding: boolean; indoors: boolean
+  seat: RoomSeat | null; indoors: boolean
   tracked?: TrackedBodyPose | null
   movingSupport?: boolean
   // Flat-screen flight uses the existing jetpack attitude, which turns the
@@ -25,7 +25,6 @@ const handToGrip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 
  * pitch. The head is omitted in first person; seating keeps its proven pose. */
 export class PlayerBodyView {
   readonly group = new THREE.Group()
-  readonly hand = new THREE.Group()
   readonly motion = new PlayerBodyMotion()
   readonly surfaces = new PlayerFootSurface()
   private root: THREE.Object3D | null = null
@@ -36,14 +35,14 @@ export class PlayerBodyView {
   private tracking = false
   private readonly binds: Array<{ object: THREE.Object3D; position: THREE.Vector3; quaternion: THREE.Quaternion; scale: THREE.Vector3 }> = []
   constructor(parent: THREE.Group) {
-    this.group.name = 'player-body'; parent.add(this.group); this.hand.name = 'coffee-grip'
+    this.group.name = 'player-body'; parent.add(this.group);
   }
-  dispose() { this.disposed = true; this.batches?.dispose(); this.group.removeFromParent(); this.hand.removeFromParent() }
+  dispose() { this.disposed = true; this.batches?.dispose(); this.group.removeFromParent(); }
 
   update(frame: PlayerBodyFrame) {
     this.time += Math.min(.1, Math.max(0, frame.deltaSeconds))
     const airborne = !!frame.airborneView && !frame.grounded && !frame.tracked
-    if (frame.enabled && frame.visible !== false && (frame.grounded || airborne || frame.seat || frame.holding) && !this.requested) {
+    if (frame.enabled && frame.visible !== false && (frame.grounded || airborne || frame.seat) && !this.requested) {
       this.requested = true
       loadResidentModel().then(asset => {
         if (this.disposed) return
@@ -53,11 +52,9 @@ export class PlayerBodyView {
         this.root.getObjectByName('head')?.traverse(o => { if (o instanceof THREE.Mesh) o.visible = false })
         this.batches = new ResidentBatches(this.root, 1, false)
         this.group.add(this.batches.group)
-        const source = asset.getObjectByName('cup_hand'); if (source) this.hand.add(source.clone(true))
       }).catch(() => console.warn('Body detail unavailable.'))
     }
     this.group.visible = !!this.root && frame.enabled && frame.visible !== false && (frame.grounded || airborne || !!frame.seat)
-    this.hand.visible = frame.enabled && frame.visible !== false && !frame.tracked && frame.holding
     if (!!frame.tracked !== this.tracking) { this.motion.reset(); this.tracking = !!frame.tracked }
     if (!frame.enabled) { this.motion.reset(); return false }
     if (frame.movingSupport) this.motion.reset()
@@ -146,13 +143,12 @@ export class PlayerBodyView {
       hand.quaternion.copy(parentRotation.invert()).multiply(footRotation.fromArray(grip.orientation)).multiply(handToGrip)
     }
     // Missing tracking never leaves an inferred arm frozen in the last pose.
-    // Flat-screen coffee keeps its existing grip without a duplicate arm.
     root.traverse(o => {
       if (!(o instanceof THREE.Mesh)) return
       const part = /^(left|right)_(sleeve|forearm|hand(?:_.*)?|elbow_cuff)$/.exec(o.name)
       if (!part) return
       const i = part[1] === 'left' ? 0 : 1
-      o.visible = frame.tracked ? !!frame.tracked.hands[1 - i] && (part[2].startsWith('hand') || armReach[i]) : !(i === 0 && frame.holding)
+      o.visible = frame.tracked ? !!frame.tracked.hands[1 - i] && (part[2].startsWith('hand') || armReach[i]) : true
     })
     this.batches?.update([root])
     this.group.userData = { ready: true, mode: frame.seat ? 'seated' : airborne ? 'airborne' : 'standing', steps: this.motion.steps,

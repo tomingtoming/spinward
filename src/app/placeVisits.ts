@@ -4,7 +4,6 @@ import metroPlaces from '../worlds/generated/metroPlaces.json'
  * habitat or a different quality tier must not inherit an absent landmark. */
 export const PLACE_DESTINATIONS = [
   { id: 'visit-landscape', label: 'Landscape', kind: 'landscape' },
-  { id: 'visit-cafe', label: 'Café', kind: 'cafe' },
   { id: 'visit-courtyard', label: 'Courtyard', kind: 'court' },
   { id: 'visit-apartment', label: 'Apartment', kind: 'nyaan' },
   { id: 'visit-shops', label: 'Market street', kind: 'shops' },
@@ -34,7 +33,7 @@ export function placesForHabitat(available: ReadonlySet<PlaceVisitAction>): read
 export function resolvePlaceVisit<T>(action: PlaceVisitAction, resolve: (kind: string) => T | null): T | null {
   const destination = ALL_PLACE_DESTINATIONS.find(place => place.id === action)
   if (!destination) return null
-  // Arrive at an entrance with room to look around. Counter-level deep links
+  // Arrive at an entrance with room to look around. Room-level deep links
   // remain available separately for authoring and interaction diagnostics.
   return resolve(destination.kind)
 }

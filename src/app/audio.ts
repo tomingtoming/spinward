@@ -38,9 +38,7 @@ export class GameAudio {
   private selfGain: GainNode | null = null
   private nextHeartTime = 0
   private muted = false
-  private roomCafeGain: GainNode | null = null
   private roomLobbyGain: GainNode | null = null
-  private roomSteamGain: GainNode | null = null
   private roomStepGain: GainNode | null = null
   private roomStepBuffer: AudioBuffer | null = null
   private roomSteps = 0
@@ -333,20 +331,14 @@ export class GameAudio {
   }
 
   // Room appliances are local air-carried voices, built once after a gesture.
-  // They do not imply unseen customers: boiler, pressure release and ventilation.
+  // They do not imply unseen people: ventilation only.
   private startRoomVoices() {
     const ctx=this.context,world=this.worldBus
-    if(!ctx||!world||this.roomCafeGain)return
+    if(!ctx||!world||this.roomLobbyGain)return
     const gain=()=>{const node=ctx.createGain();node.gain.value=0;node.connect(world);return node}
-    this.roomCafeGain=gain();this.roomLobbyGain=gain();this.roomSteamGain=gain()
-    for(const [frequency,level] of [[90,.7],[180,.2]]) {
-      const oscillator=ctx.createOscillator(),volume=ctx.createGain()
-      oscillator.frequency.value=frequency;volume.gain.value=level
-      oscillator.connect(volume);volume.connect(this.roomCafeGain);oscillator.start()
-    }
-    const ventilation=this.makeLoopingNoise(5,'brown'),steam=this.makeLoopingNoise(4,'pink')
+    this.roomLobbyGain=gain()
+    const ventilation=this.makeLoopingNoise(5,'brown')
     if(ventilation){const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=420;ventilation.connect(filter);filter.connect(this.roomLobbyGain);ventilation.start()}
-    if(steam){const filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=1400;filter.Q.value=.6;steam.connect(filter);filter.connect(this.roomSteamGain);steam.start()}
     this.startFootstepVoice()
   }
 
@@ -363,12 +355,8 @@ export class GameAudio {
     const ctx=this.context
     if(!ctx)return
     if(room.shelter>0)this.startRoomVoices()
-    const now=ctx.currentTime,cafe=Math.max(0,Math.min(1,room.cafe)),lobby=Math.max(0,Math.min(1,room.lobby))
-    this.roomCafeGain?.gain.setTargetAtTime(cafe*.026,now,.35)
+    const now=ctx.currentTime,lobby=Math.max(0,Math.min(1,room.lobby))
     this.roomLobbyGain?.gain.setTargetAtTime(lobby*.065,now,.45)
-    const phase=now%14
-    const rise=Math.max(0,Math.min(1,(phase-10.5)/.5)),fall=Math.max(0,Math.min(1,(13.2-phase)/.8))
-    this.roomSteamGain?.gain.setTargetAtTime(cafe*.07*rise*fall,now,.15)
   }
 
   // Contact events from the visible feet own the cadence indoors and outdoors.
@@ -377,18 +365,18 @@ export class GameAudio {
     if(!ctx)return
     this.startFootstepVoice()
     if(!this.roomStepBuffer||!this.roomStepGain)return
-    const now=ctx.currentTime,cafe=room.cafe,lobby=room.lobby
+    const now=ctx.currentTime
     this.roomSteps++
     const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),volume=ctx.createGain()
-    source.buffer=this.roomStepBuffer;filter.type='lowpass';filter.frequency.value=room.shelter<.5?850:lobby>cafe?1700:1100
+    source.buffer=this.roomStepBuffer;filter.type='lowpass';filter.frequency.value=room.shelter<.5?850:1700
     volume.gain.setValueAtTime((room.shelter>.5?.055:.035)*Math.min(1.4,.7+speed*.15),now);volume.gain.exponentialRampToValueAtTime(.001,now+.12)
     source.connect(filter);filter.connect(volume);volume.connect(this.roomStepGain);source.start(now);source.stop(now+.13)
     source.onended=()=>{source.disconnect();filter.disconnect();volume.disconnect()}
   }
 
   get roomAudioState() {
-    return {state:this.unlocked ? this.context?.state??'locked' : 'locked',muted:this.muted,cafe:this.roomCafeGain?.gain.value??0,
-      lobby:this.roomLobbyGain?.gain.value??0,steam:this.roomSteamGain?.gain.value??0,steps:this.roomSteps}
+    return {state:this.unlocked ? this.context?.state??'locked' : 'locked',muted:this.muted,
+      lobby:this.roomLobbyGain?.gain.value??0,steps:this.roomSteps}
   }
 
   // Filtered noise burst with a falling band-pass sweep.

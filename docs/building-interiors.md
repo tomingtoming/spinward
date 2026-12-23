@@ -1,6 +1,6 @@
 # Enterable buildings and five detail levels
 
-Suitable rectangular buildings across the colony now host a cafe, a passage,
+Suitable rectangular buildings across the colony now host a shop, a passage,
 or a courtyard open to the overhead city. Warm entrance strips and an
 **OPEN · WALK IN** sign identify public entrances. Walk through normally; throwing
 uses the existing Ball controls. The centre plaza dome and its reserved lot,
@@ -10,7 +10,6 @@ collision proxy, and day/night bake have been removed.
 
 Start `bun run dev`, then open:
 
-- [Cafe](https://localhost:5173/?visit=cafe&metrics=off&t=0.35)
 - [Passage](https://localhost:5173/?visit=passage&metrics=off&t=0.35)
 - [Courtyard](https://localhost:5173/?visit=court&metrics=off&t=0.35)
 
@@ -54,9 +53,9 @@ Eligibility requires a certified street entrance, a rectangular block with a
 Small habitats below 800 m radius keep their open physics playgrounds. Selection
 uses the generated plan, so the same seed and quality budget reproduce the
 same entries; different quality tiers can generate different buildings.
-Passages whose rear landing overlaps another building become cafes.
+Passages whose rear landing overlaps another building become shops.
 
-Templates use a 4.2 m ground floor and a 3.2 m wide, 3.1 m high doorway. Cafes
+Templates use a 4.2 m ground floor and a 3.2 m wide, 3.1 m high doorway. Shops
 and passages preserve the upper mass; courts cut a light well through it.
 The cylinder remains the walkable floor. Its decorative finish follows curvature
 at the same visual lift as pavement, with no new floor collider or step.

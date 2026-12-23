@@ -23,7 +23,7 @@ export function colonyBuildingDesign(b:CityBuilding,interior?:InteriorKind){
  const seed=colonyBuildingSeed(b),use=colonyBuildingUse(b)
  // Existing enterable rooms are authoritative about their ground-floor use.
  if(interior){
-  use.ground=interior==='cafe'?'retail':interior==='apartment'?'residential':'lobby'
+  use.ground=interior==='shop'?'retail':interior==='apartment'?'residential':'lobby'
   use.groundHeight=interior==='apartment'?0:4.2
   if(interior==='apartment')use.primary='apartments'
   use.mixed=use.ground==='retail'&&use.primary!=='commercial'

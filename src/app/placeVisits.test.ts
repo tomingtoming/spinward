@@ -5,8 +5,8 @@ import { createTourGuideState, notifyTourEvent, stepTourGuide } from './tourGuid
 
 test('café travel arrives at its entrance instead of against the service counter', () => {
   const counter = { azimuth: .1, axial: 20 }, entrance = { azimuth: .12, axial: 21 }
-  expect(resolvePlaceVisit('visit-cafe', kind => kind === 'cafe' ? entrance : counter)).toBe(entrance)
-  expect(resolvePlaceVisit('visit-cafe', () => null)).toBeNull()
+  expect(resolvePlaceVisit('visit-park', kind => kind === 'park' ? entrance : counter)).toBe(entrance)
+  expect(resolvePlaceVisit('visit-park', () => null)).toBeNull()
 })
 
 test('every offered place has a runtime route and absent destinations remain absent', () => {

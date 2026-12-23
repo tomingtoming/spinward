@@ -4,10 +4,11 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import lobbyContract from '../../assets/blender/lobby-pilot.json'
 import cafeContract from '../../assets/blender/cafe-pilot.json'
-import { CAFE_PILOT, LOBBY_PILOT, matchesAuthoredPilot } from './cafePilot'
+import { LOBBY_PILOT, matchesAuthoredPilot } from './authoredPilot'
 import { createBuildingInterior, planBuildingInteriors, interiorPartBuilding } from './buildingInteriors'
 import { planCity, type CityBuilding } from './cityLayout'
-import { cafePilotPoint } from './cafePilot'
+import { pilotPoint } from './authoredPilot'
+import { isRetiredCafeLot } from './retiredCafe'
 
 function glb(path: string) {
   const data = readFileSync(new URL(`../../${path}`, import.meta.url))
@@ -27,9 +28,13 @@ async function geometry(path: string) {
   gltf.scene.updateMatrixWorld(true);return gltf.scene
 }
 
-test('both authored lots are in the actual city and keep their existing collision contracts', () => {
-  const interiors = [...planBuildingInteriors(planCity(cafeContract.habitat).buildings, 3200).values()]
-  for (const [spec, contract] of [[CAFE_PILOT, cafeContract], [LOBBY_PILOT, lobbyContract]] as const) {
+test('the lobby lot is walk-in; the retired café keeps its lot but is closed', () => {
+  const buildings = planCity(cafeContract.habitat).buildings, plans = planBuildingInteriors(buildings, 3200), interiors = [...plans.values()]
+  const retired = buildings.filter(b => isRetiredCafeLot(b, 3200))
+  expect(retired).toHaveLength(1)
+  expect(retired[0].access).toBeDefined()
+  expect(plans.has(retired[0])).toBe(false)
+  for (const [spec, contract] of [[LOBBY_PILOT, lobbyContract]] as const) {
     const matches = interiors.filter(i => matchesAuthoredPilot(i, 3200, spec))
     expect(matches).toHaveLength(1)
     expect(matches[0].parts).toEqual(contract.interior.parts)
@@ -44,12 +49,12 @@ test('both authored lots are in the actual city and keep their existing collisio
   for (const part of lobby.parts) {
     const box = interiorPartBuilding(lobby, part, 3200)
     const expected = new THREE.Vector3(Math.cos(box.azimuth) * (3200-part.y), box.axial, Math.sin(box.azimuth)*(3200-part.y))
-    expect(cafePilotPoint(lobby,3200,new THREE.Vector3(part.x,part.y,part.z)).distanceTo(expected)).toBeLessThan(1e-9)
+    expect(pilotPoint(lobby,3200,new THREE.Vector3(part.x,part.y,part.z)).distanceTo(expected)).toBeLessThan(1e-9)
   }
 })
 
 test('runtime packs share baked maps across all three levels with current source pixels', () => {
-  for (const [file, prefix, ao] of [['cafe', 'cafe-lod', 'cafe-pilot-ao'], ['lobby', 'lobby', 'lobby-ao']]) {
+  for (const [file, prefix, ao] of [['lobby', 'lobby', 'lobby-ao']]) {
     const { data, length, json } = glb(`public/assets/buildings/${file}-pilot-runtime.glb`)
     expect(json.images).toHaveLength(4)
     for (const name of [ao, `${prefix}-albedo`, `${prefix}-orm`, `${prefix}-emission`]) {
@@ -59,43 +64,9 @@ test('runtime packs share baked maps across all three levels with current source
         return data.subarray(start,start+view.byteLength).equals(expected)
       })).toHaveLength(1)
     }
-    expect(data.byteLength).toBeLessThan(file === 'cafe' ? 4_200_000 : 1_500_000)
+    expect(data.byteLength).toBeLessThan(1_500_000)
     const facade = json.materials.find((m: {name:string}) => m.name.endsWith('BAKED_LIGHT'))
     expect(json.textures[facade.pbrMetallicRoughness.metallicRoughnessTexture.index].source).toBe(json.textures[facade.occlusionTexture.index].source)
-  }
-})
-
-test('cafe contact mesh stays under 13k triangles and all levels keep the portal and roof', async () => {
-  const scene = await geometry('public/assets/buildings/cafe-pilot-runtime.glb')
-  const { frontage:w,depth:d,building:{height:h} }=cafeContract.interior
-  for (const [level,budget] of [[0,13000],[1,3000],[2,400]]) {
-    const model=scene.getObjectByName(`cafe_runtime_lod${level}`)!
-    expect(model).toBeDefined()
-    let count=0;model.traverse(o=>{if(o instanceof THREE.Mesh)count+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3})
-    expect(count).toBeLessThanOrEqual(budget)
-    if (level === 0) model.traverse(object => {
-      if (!(object instanceof THREE.Mesh)) return
-      const positions=object.geometry.attributes.position,index=object.geometry.index
-      const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3()
-      for(let i=0;i<(index?.count??positions.count);i+=3) {
-        const vertices=[a,b,c].map((point,j)=>point.fromBufferAttribute(positions,index?.getX(i+j)??i+j))
-        for(let j=0;j<3;j++) {
-          const p=vertices[j],q=vertices[(j+1)%3]
-          // Long horizontal chords produced visible seams after cylinder wrapping.
-          if(Math.min(p.y,q.y)>4.6&&Math.max(p.y,q.y)<h-.5&&Math.abs(p.y-q.y)<1e-4)
-            expect(Math.hypot(p.x-q.x,p.z-q.z)).toBeLessThan(4)
-        }
-      }
-    })
-    const box=new THREE.Box3().setFromObject(model)
-    expect(box.max.y).toBeCloseTo(h,3);expect(box.min.y).toBeCloseTo(0,3)
-    expect(box.getSize(new THREE.Vector3()).x).toBeLessThan(w+.2)
-    for(const x of [-1.5,0,1.5]) {
-      const ray=new THREE.Raycaster(new THREE.Vector3(x,1.6,d/2+2),new THREE.Vector3(0,0,-1))
-      expect(ray.intersectObject(model,true)[0]?.distance??Infinity).toBeGreaterThan(5)
-    }
-    const ray=new THREE.Raycaster(new THREE.Vector3(0,h+1,0),new THREE.Vector3(0,-1,0))
-    expect(ray.intersectObject(model,true)[0]?.distance).toBeLessThan(1.3)
   }
 })
 

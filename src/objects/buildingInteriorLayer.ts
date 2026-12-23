@@ -2,7 +2,7 @@ import {colonyBuildingDesign} from './colonyBuildingDesign'
 import {loadColonyModules,colonyFacadeMaterial,prepareColonyGeometry,writeColonyFacade,dirtyColonyFacade} from './colonyBuildingModules'
 import { NYAAN_PILOT, apartmentShelter } from './nyaanApartment'
 import * as THREE from 'three'
-import { AuthoredBuildingPilot, CAFE_PILOT, LOBBY_PILOT } from './cafePilot'
+import { AuthoredBuildingPilot, LOBBY_PILOT } from './authoredPilot'
 import { RoomDressing } from './roomDressing'
 import { roomPresence } from './roomExperience'
 import { planRainRoofs, type RainRoof } from './rainShelter'
@@ -38,7 +38,7 @@ export class BuildingInteriorLayer {
   constructor(parent: THREE.Group) {
     parent.add(this.group)
     this.roomDressing = new RoomDressing(this.group)
-    this.pilots = [CAFE_PILOT, LOBBY_PILOT, NYAAN_PILOT].map(spec => new AuthoredBuildingPilot(this.group, () => {
+    this.pilots = [LOBBY_PILOT, NYAAN_PILOT].map(spec => new AuthoredBuildingPilot(this.group, () => {
       const { x, y, z } = this.focus
       this.focus.set(Infinity, Infinity, Infinity)
       if (Number.isFinite(x)) this.update(x, y, z)

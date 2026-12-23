@@ -17,7 +17,7 @@ const point = (front: NonNullable<CityBuilding['front']>, x: number, altitude: n
 
 for (const axis of ['axial', 'tangent'] as const) for (const side of [-1, 1] as const) {
   describe(`${axis} ${side} facade`, () => {
-    for (const kind of ['cafe', 'passage', 'court'] as Exclude<InteriorKind, 'apartment'>[]) {
+    for (const kind of ['shop', 'passage', 'court'] as Exclude<InteriorKind, 'apartment'>[]) {
       test(`${kind}: continuous street-to-room route, walls and ceilings`, () => {
         const front = { axis, side }, interior = createBuildingInterior(fixture(front), kind)
         const boxes = interiorCollisionBuildings(interior, radius)
@@ -79,5 +79,5 @@ test('a passage never opens its rear exit into a neighbouring building', () => {
   }
   expect(planBuildingInteriors([building], radius).get(building)?.kind).toBe('passage')
   const neighbour: CityBuilding = { ...fixture({ axis: 'axial', side: 1 }), axial: -18.5 }
-  expect(planBuildingInteriors([building, neighbour], radius).get(building)?.kind).toBe('cafe')
+  expect(planBuildingInteriors([building, neighbour], radius).get(building)?.kind).toBe('shop')
 })

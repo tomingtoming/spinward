@@ -116,11 +116,6 @@ export const TOUR_CARDS: Record<TourEventId, TourCard> = {
     ],
     durationSeconds: 8
   },
-  'visit-cafe': {
-    title: 'CAFÉ',
-    body: ['Step through the entrance and look around the room.'],
-    durationSeconds: 6
-  },
   'visit-courtyard': {
     title: 'COURTYARD',
     body: ['Follow the passage inside. An open courtyard brings the colony sky between the buildings.'],

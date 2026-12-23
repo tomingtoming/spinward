@@ -3,18 +3,15 @@ import {planCity} from './cityLayout'
 import {planLifeCrossing} from './neighborhoodLife'
 import {planResidentJourney,stepJourney} from './residentJourney'
 import {planNeighborhoodTurn,sampleNeighborhoodTurn,TURN_APPROACH,TURN_ARC,junctionMajorBusy} from './neighborhoodTurn'
-for(const maxBuildings of [64000,16000])test(`cafe journey clears solid furnishings and joins a real junction (${maxBuildings})`,()=>{
- const radius=3200,p=planCity({radius,length:40000,maxBuildings}),c=planLifeCrossing(p,radius)!,j=planResidentJourney(p,radius,c)!
- expect(j).not.toBeNull();expect(j.seat.id).toBe('cafe-1')
- for(let n=2;n<j.points.length-1;n++){
-  let point=j.points[n]
-  for(let steps=0;steps<1000;steps++){
-   const next=stepJourney(point,j.points[n+1],radius,.1);point=next.point
-   const x=(point.azimuth-j.room.building.azimuth)*radius,z=j.room.building.axial-point.axial
-   for(const part of j.room.parts.filter(p=>p.solid&&p.y-p.height/2<1.7&&p.y+p.height/2>.35))
-    expect(Math.abs(x-part.x)>part.width/2+.25||Math.abs(z-part.z)>part.depth/2+.25).toBe(true)
-   if(next.arrived)break
-  }
+for(const maxBuildings of [64000,16000])test(`the crossing resident walks from pavement to pavement and joins a real junction (${maxBuildings})`,()=>{
+ const radius=3200,p=planCity({radius,length:40000,maxBuildings}),c=planLifeCrossing(p,radius)!,j=planResidentJourney(radius,c)
+ const off=(q:{azimuth:number;axial:number})=>c.axis==='tangent'?q.axial-c.axial:(q.azimuth-c.azimuth)*radius
+ expect(j.points).toHaveLength(4)
+ // Both strolls stay beside the road; only the middle leg is on it.
+ for(const [n,side] of [[0,-1],[1,-1],[2,1],[3,1]] as const)expect(off(j.points[n])*side*j.side).toBeCloseTo(c.halfWidth+.75,3)
+ for(let n=0;n<4;n++)for(const b of p.buildings){
+  const x=Math.abs(j.points[n].azimuth-b.azimuth)*radius,z=Math.abs(j.points[n].axial-b.axial)
+  expect(x<b.width/2+.2&&z<b.depth/2+.2).toBe(false)
  }
  const turn=planNeighborhoodTurn(p,radius,c)!
  expect(turn).not.toBeNull()

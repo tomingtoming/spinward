@@ -44,7 +44,7 @@ test('generated land use follows the actual frontage road; shops leave the certi
 })
 
 test('enterable public rooms keep their actual use when the district classification differs',()=>{
- expect(colonyBuildingDesign(fixture,'cafe').use.ground).toBe('retail')
+ expect(colonyBuildingDesign(fixture,'shop').use.ground).toBe('retail')
  expect(colonyBuildingDesign(fixture,'passage').use.ground).toBe('lobby')
  expect(colonyBuildingDesign(fixture,'apartment').use.primary).toBe('apartments')
  expect(colonyBuildingDesign(fixture,'apartment').use.ground).toBe('residential')

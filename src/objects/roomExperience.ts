@@ -3,7 +3,7 @@ import type { BuildingInterior } from './buildingInteriors'
 import { interiorDistance } from './buildingInteriors'
 import { wrapBuildingAngleToPi } from './buildingLod'
 
-export type RoomEnvironment = { cafe: number; lobby: number; shelter: number }
+export type RoomEnvironment = { lobby: number; shelter: number }
 
 // Audio follows the physical room, not whether its optional GLB has loaded.
 // Only actual doorways leak the room tone a short distance onto the street.

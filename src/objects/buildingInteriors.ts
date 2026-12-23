@@ -1,9 +1,10 @@
+import { isRetiredCafeLot } from './retiredCafe'
 import type { CityBuilding } from './cityLayout'
 import { fitSuburbanHouse } from './buildingAssets'
 import { wrapBuildingAngleToPi } from './buildingLod'
 import { SurfaceIndex } from './streetAccess'
 
-export type InteriorKind = 'cafe' | 'passage' | 'court' | 'apartment'
+export type InteriorKind = 'shop' | 'passage' | 'court' | 'apartment'
 export type InteriorPart = {
   // Front-local metres: x along facade, z towards the street, y inward/up.
   x: number; y: number; z: number
@@ -49,9 +50,10 @@ export const planBuildingInteriors = (buildings: readonly CityBuilding[], radius
   const footprintIndex = new SurfaceIndex(radius)
   buildings.forEach((b, index) => footprintIndex.insert({ ...b, tangentWidth: b.width, axialLength: b.depth }, index))
   for (const { building } of cells.values()) {
-    const kind: InteriorKind = building.industrial ? 'passage' : building.tone < 0.34 ? 'court' : building.tone < 0.67 ? 'passage' : 'cafe'
+    if (isRetiredCafeLot(building, radius)) continue
+    const kind: InteriorKind = building.industrial ? 'passage' : building.tone < 0.34 ? 'court' : building.tone < 0.67 ? 'passage' : 'shop'
     // Rear exits need an unobstructed landing, not merely a hole in the wall.
-    // A blocked passage becomes a cafe; courtyards keep their single street entry.
+    // A blocked passage becomes a shop; courtyards keep their single street entry.
     let resolvedKind = kind
     if (kind === 'passage') {
       const front = building.front!
@@ -64,7 +66,7 @@ export const planBuildingInteriors = (buildings: readonly CityBuilding[], radius
         Math.abs(wrapBuildingAngleToPi(other.azimuth - building.azimuth) * radius - backT) < other.width / 2 + 2 &&
         Math.abs(other.axial - building.axial - backA) < other.depth / 2 + 2
       })
-      if (blocked) resolvedKind = 'cafe'
+      if (blocked) resolvedKind = 'shop'
     }
     result.set(building, createBuildingInterior(building, resolvedKind))
   }
@@ -118,7 +120,7 @@ export const createBuildingInterior = (building: CityBuilding, kind: Exclude<Int
       box(x, 0.67, 0.6, 0.24, 0.12, 0.18, 'light', 0, false)
     }
   }
-  if (kind === 'cafe') {
+  if (kind === 'shop') {
     for (const side of [-1, 1]) {
       const x = side * Math.min(3.2, w / 2 - 2.4)
       box(x, 0.95, 1.8, 1.2, 0.12, 1.2, 'wood', 1)

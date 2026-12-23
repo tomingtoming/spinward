@@ -19,12 +19,11 @@ export type BeatBarHandle = {
 // action is labelled as an immediate visit, so the two cannot be mistaken.
 const PLACE_ROWS: {label:string; guide?:BeatBarAction; visit?:BeatBarAction; available:PlaceVisitAction}[] = [
   {label:'Central Square',guide:'guide-square',visit:'respawn-inner-wall',available:'visit-car-share'},
-  {label:'Café',guide:'guide-cafe',visit:'visit-cafe',available:'visit-cafe'},
   {label:'Park',guide:'guide-park',visit:'visit-park',available:'visit-park'},
   {label:'Riverside',guide:'guide-river',visit:'visit-river',available:'visit-river'},
   {label:'Garden street',guide:'guide-garden',visit:'visit-garden',available:'visit-garden'},
   {label:'Your car',guide:'guide-car',available:'visit-car-share'},
-  ...PLACE_DESTINATIONS.filter(p=>!['visit-cafe','visit-park','visit-river','visit-garden'].includes(p.id)).map(p=>({label:p.label,visit:p.id,available:p.id,
+  ...PLACE_DESTINATIONS.filter(p=>!['visit-park','visit-river','visit-garden'].includes(p.id)).map(p=>({label:p.label,visit:p.id,available:p.id,
     guide:METRO_DIRECTIONS.find(d=>d.id.replace('guide-','visit-')===p.id)?.id}))
 ]
 export const createBeatBar = (onAction:(action:BeatBarAction)=>void, mount:HTMLElement,

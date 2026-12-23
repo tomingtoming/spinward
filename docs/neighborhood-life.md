@@ -1,5 +1,9 @@
 # Neighbourhood life — 2026-09-11
 
+> The authored walk-in café, its coffee service and the resident's visit to it
+> were retired on 2026-12-24. The resident still waits for traffic and crosses.
+> The café passages below are history.
+
 This pass connects a small amount of everyday activity to the existing cafe and
 lobby: original Blender residents, a working pedestrian crossing, seated legs
 and a hand holding the coffee cup. It is a local development branch based on

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { CAFE_PILOT, LOBBY_PILOT, cafePilotPoint, matchesAuthoredPilot, type AuthoredPilotSpec } from './cafePilot'
+import { LOBBY_PILOT, pilotPoint, matchesAuthoredPilot, type AuthoredPilotSpec } from './authoredPilot'
 import { interiorDistance, type BuildingInterior } from './buildingInteriors'
 import { roomDressingOpacity, roomPresence, type RoomEnvironment } from './roomExperience'
 
@@ -20,7 +20,7 @@ export class RoomDressing {
   constructor(parent:THREE.Group){this.group.name='room-dressing';parent.add(this.group)}
   rebuild(interiors:BuildingInterior[],radius:number){
     this.clear();this.radius=radius
-    for(const spec of [CAFE_PILOT,LOBBY_PILOT]) {
+    for(const spec of [LOBBY_PILOT]) {
       const interior=interiors.find(i=>matchesAuthoredPilot(i,radius,spec))
       if(!interior)continue
       const group=new THREE.Group();group.name=`${spec.id}-room-dressing`;this.group.add(group)
@@ -35,14 +35,14 @@ export class RoomDressing {
       const source=this.asset.getObjectByName(`${entry.spec.id}_room_dressing`)
       if(!source)continue
       source.updateWorldMatrix(true,true)
-      const origin=cafePilotPoint(entry.interior,this.radius,new THREE.Vector3())
+      const origin=pilotPoint(entry.interior,this.radius,new THREE.Vector3())
       entry.group.position.copy(origin)
       const materials=new Map<THREE.Material,THREE.Material>()
       source.traverse(object=>{
         if(!(object instanceof THREE.Mesh))return
         const geometry=object.geometry.clone().applyMatrix4(object.matrixWorld),positions=geometry.attributes.position,point=new THREE.Vector3()
         for(let i=0;i<positions.count;i++){
-          point.fromBufferAttribute(positions,i);cafePilotPoint(entry.interior,this.radius,point).sub(origin);positions.setXYZ(i,point.x,point.y,point.z)
+          point.fromBufferAttribute(positions,i);pilotPoint(entry.interior,this.radius,point).sub(origin);positions.setXYZ(i,point.x,point.y,point.z)
         }
         geometry.computeVertexNormals();geometry.computeBoundingSphere()
         const clone=(source:THREE.Material)=>{
@@ -76,9 +76,9 @@ export class RoomDressing {
     }
   }
   sampleEnvironment(azimuth:number,axial:number,altitude:number):RoomEnvironment{
-    const result:RoomEnvironment={cafe:0,lobby:0,shelter:0}
-    for(const e of this.entries)if(e.spec.id==='cafe'||e.spec.id==='lobby')result[e.spec.id]=roomPresence(e.interior,this.radius,azimuth,axial,altitude)
-    result.shelter=Math.max(result.cafe,result.lobby);return result
+    const result:RoomEnvironment={lobby:0,shelter:0}
+    for(const e of this.entries)if(e.spec.id==='lobby')result.lobby=roomPresence(e.interior,this.radius,azimuth,axial,altitude)
+    result.shelter=result.lobby;return result
   }
   setDaylight(daylight:number){
     this.daylight=daylight

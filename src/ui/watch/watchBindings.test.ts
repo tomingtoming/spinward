@@ -68,7 +68,7 @@ test('createWatchRenderSnapshot reflects derived watch values from the shared st
   expect(snapshot.depthMode).toBe('plain')
   expect(snapshot.muted).toBe(true)
   expect(isWatchActionDisabled(snapshot, 'visit-park')).toBe(false)
-  expect(isWatchActionDisabled(snapshot, 'visit-cafe')).toBe(true)
+  expect(isWatchActionDisabled(snapshot, 'visit-courtyard')).toBe(true)
   expect(snapshot.absoluteVelocityX).toBeCloseTo(1.25, 6)
   expect(snapshot.absoluteVelocityY).toBeCloseTo(-2.5, 6)
   expect(snapshot.absoluteVelocityZ).toBeCloseTo(3.75, 6)
@@ -124,7 +124,7 @@ test('wrist destinations follow the current habitat availability', () => {
   expect(isWatchActionDisabled({ ...snapshot, axisEndRespawnEnabled: false }, 'respawn-axis-end')).toBe(true)
   expect(isWatchActionDisabled({ ...snapshot, oldTownRespawnEnabled: false }, 'respawn-old-town')).toBe(true)
   expect(isWatchActionDisabled(snapshot, 'rpm-fine-increment')).toBe(false)
-  expect(isWatchActionDisabled(snapshot, 'visit-park')).toBe(true)
+  expect(isWatchActionDisabled(snapshot, 'visit-courtyard')).toBe(true)
   expect(isWatchActionDisabled(snapshot, 'guide-garden')).toBe(true)
   const garden = { ...snapshot, availablePlaces: new Set(['visit-garden'] as const) }
   expect(isWatchActionDisabled(garden, 'guide-garden')).toBe(false)
