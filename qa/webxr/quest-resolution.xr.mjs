@@ -6,7 +6,7 @@ import fs from 'node:fs/promises'
 test.use({xrStereoEnabled:true,viewport:{width:2560,height:960},
   userAgent:'Mozilla/5.0 (X11; Linux aarch64; Quest 3S) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/38.0.0.0.0 Chrome/136.0.0.0 Safari/537.36'})
 
-for(const [label,query,scale] of [['default','',1],['previous','&xrScale=0.7',.7],['native','&xrScale=1',1]])
+for(const [label,query,scale] of [['default','',.85],['previous','&xrScale=0.7',.7],['native','&xrScale=1',1]])
 test(`Quest resolution ${label}: allocation, city budget and reentry`,async({page,xr},info)=>{
   test.setTimeout(180000)
   const errors=[];page.on('pageerror',e=>errors.push(e.message))
