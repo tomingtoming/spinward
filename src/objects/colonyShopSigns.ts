@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-export const COLONY_SHOP_LABELS=['GROCER','BAKERY','BOOKS','COFFEE','PHARMACY','CYCLE','STUDIO','MARKET']
+export const COLONY_SHOP_LABELS=['GROCER','BAKERY','BOOKS','FLORIST','PHARMACY','CYCLE','STUDIO','MARKET']
 const LABELS=[...COLONY_SHOP_LABELS,'RESIDENCES','OFFICES','DIRECTORY']
 /** One atlas and one instanced draw for all tenant signs. */
 export function colonyShopSignMaterial(){

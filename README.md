@@ -47,7 +47,7 @@ Only Ball shots from near the
 starting point count. The ring is a visual scoring gate, not a solid obstacle.
 Travel → Surface returns you to the throwing area.
 
-Public buildings with an **OPEN · WALK IN** sign can be entered. Explore shops,
+Public buildings with an **OPEN · WALK IN** sign can be entered. Explore
 through-passages and courtyards across the city; look up from a courtyard to see
 the opposite neighbourhood overhead. Exterior and interior detail stream
 independently, while walls and doorways keep the same collision shape.

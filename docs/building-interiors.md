@@ -1,7 +1,7 @@
 # Enterable buildings and five detail levels
 
-Suitable rectangular buildings across the colony now host a shop, a passage,
-or a courtyard open to the overhead city. Warm entrance strips and an
+Suitable rectangular buildings across the colony host a passage or a
+courtyard open to the overhead city. Warm entrance strips and an
 **OPEN · WALK IN** sign identify public entrances. Walk through normally; throwing
 uses the existing Ball controls. The centre plaza dome and its reserved lot,
 collision proxy, and day/night bake have been removed.
@@ -25,7 +25,7 @@ startup. Existing Link/Photo sharing works inside buildings.
 | 4: distant city | Existing shell bake and screen-size culling |
 | 3: block | Existing distant boxes; hollow structural shells in the near disk |
 | 2: street | Metre-sized entrance markers and public entrance sign |
-| 1: entry | Benches, counters, tables and courtyard planting |
+| 1: entry | Benches and courtyard planting |
 | 0: room | Small tabletop objects |
 
 The existing coarse near/far grid owns exterior shells (up to 1 km near range
@@ -53,10 +53,11 @@ Eligibility requires a certified street entrance, a rectangular block with a
 Small habitats below 800 m radius keep their open physics playgrounds. Selection
 uses the generated plan, so the same seed and quality budget reproduce the
 same entries; different quality tiers can generate different buildings.
-Passages whose rear landing overlaps another building become shops.
+Passages whose rear landing overlaps another building stay closed. Shops are
+storefronts only; their walk-in rooms were retired on 2026-12-25.
 
-Templates use a 4.2 m ground floor and a 3.2 m wide, 3.1 m high doorway. Shops
-and passages preserve the upper mass; courts cut a light well through it.
+Templates use a 4.2 m ground floor and a 3.2 m wide, 3.1 m high doorway. Passages
+preserve the upper mass; courts cut a light well through it.
 The cylinder remains the walkable floor. Its decorative finish follows curvature
 at the same visual lift as pavement, with no new floor collider or step.
 

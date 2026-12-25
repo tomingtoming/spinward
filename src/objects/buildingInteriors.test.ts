@@ -17,7 +17,7 @@ const point = (front: NonNullable<CityBuilding['front']>, x: number, altitude: n
 
 for (const axis of ['axial', 'tangent'] as const) for (const side of [-1, 1] as const) {
   describe(`${axis} ${side} facade`, () => {
-    for (const kind of ['shop', 'passage', 'court'] as Exclude<InteriorKind, 'apartment'>[]) {
+    for (const kind of ['passage', 'court'] as Exclude<InteriorKind, 'apartment'>[]) {
       test(`${kind}: continuous street-to-room route, walls and ceilings`, () => {
         const front = { axis, side }, interior = createBuildingInterior(fixture(front), kind)
         const boxes = interiorCollisionBuildings(interior, radius)
@@ -45,7 +45,7 @@ test('entry identity is deterministic, distributed and disabled in tiny drums', 
   const first = planBuildingInteriors(plan.buildings, radius)
   const second = planBuildingInteriors([...plan.buildings].reverse(), radius)
   expect(first.size).toBeGreaterThan(30)
-  expect(new Set([...first.values()].map(i => i.kind)).size).toBe(3)
+  expect(new Set([...first.values()].map(i => i.kind))).toEqual(new Set(['passage', 'court']))
   for (const [building, interior] of first) {
     expect(second.get(building)?.kind).toBe(interior.kind)
     expect(building.access).toBeDefined()
@@ -71,6 +71,16 @@ test('five experience levels have hysteresis and retain a room while occupied', 
   expect(selectBuildingExperienceLod(0, 4)).toBe(0)
 })
 
+test('shops are storefronts only: the lot stays closed', () => {
+  const shop: CityBuilding = {
+    ...fixture({ axis: 'axial', side: 1 }), urban: 1, tone: 0.8,
+    access: { roadId: 'road-0', roadIndex: 0, width: 2, length: 2,
+      entrance: { azimuth: 0, axial: 9 }, roadEdge: { azimuth: 0, axial: 11 } }
+  }
+  expect(planBuildingInteriors([shop], radius).size).toBe(0)
+  expect(planBuildingInteriors([{ ...shop, tone: 0.5 }], radius).size).toBe(1)
+})
+
 test('a passage never opens its rear exit into a neighbouring building', () => {
   const building: CityBuilding = {
     ...fixture({ axis: 'axial', side: 1 }), urban: 1, tone: 0.5,
@@ -79,5 +89,5 @@ test('a passage never opens its rear exit into a neighbouring building', () => {
   }
   expect(planBuildingInteriors([building], radius).get(building)?.kind).toBe('passage')
   const neighbour: CityBuilding = { ...fixture({ axis: 'axial', side: 1 }), axial: -18.5 }
-  expect(planBuildingInteriors([building, neighbour], radius).get(building)?.kind).toBe('shop')
+  expect(planBuildingInteriors([building, neighbour], radius).has(building)).toBe(false)
 })

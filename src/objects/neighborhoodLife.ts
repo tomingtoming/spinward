@@ -12,10 +12,10 @@ export type LifeCrossing=CrossingGate & { road:CityRoad; building:CityBuilding }
 /** Select a real street at a public doorway, away from an intersection. */
 export function planLifeCrossing(plan:CityPlan,radius:number):LifeCrossing|null {
  const roads=new Map(plan.roads.map((r,i)=>[r.id??`road-${i}`,r]))
- const shops=[...planBuildingInteriors(plan.buildings,radius).values()].filter(i=>i.kind==='shop').map(i=>i.building)
- shops.sort((a,b)=>Math.hypot(a.azimuth*radius,a.axial)-Math.hypot(b.azimuth*radius,b.axial))
- // The crossing by the arrival square predates the shops around it.
- const lots=[...plan.buildings.filter(b=>b.access&&isRetiredCafeLot(b,radius)),...shops]
+ const doorways=[...planBuildingInteriors(plan.buildings,radius).values()].map(i=>i.building)
+ doorways.sort((a,b)=>Math.hypot(a.azimuth*radius,a.axial)-Math.hypot(b.azimuth*radius,b.axial))
+ // The crossing by the arrival square predates the doorways around it.
+ const lots=[...plan.buildings.filter(b=>b.access&&isRetiredCafeLot(b,radius)),...doorways]
  for(const b of lots.slice(0,20)){
   const road=roads.get(b.access!.roadId)
   if(!road||road.kind==='alley')continue

@@ -1,10 +1,9 @@
-import { isRetiredCafeLot } from './retiredCafe'
 import type { CityBuilding } from './cityLayout'
 import { fitSuburbanHouse } from './buildingAssets'
 import { wrapBuildingAngleToPi } from './buildingLod'
 import { SurfaceIndex } from './streetAccess'
 
-export type InteriorKind = 'shop' | 'passage' | 'court' | 'apartment'
+export type InteriorKind = 'passage' | 'court' | 'apartment'
 export type InteriorPart = {
   // Front-local metres: x along facade, z towards the street, y inward/up.
   x: number; y: number; z: number
@@ -50,11 +49,12 @@ export const planBuildingInteriors = (buildings: readonly CityBuilding[], radius
   const footprintIndex = new SurfaceIndex(radius)
   buildings.forEach((b, index) => footprintIndex.insert({ ...b, tangentWidth: b.width, axialLength: b.depth }, index))
   for (const { building } of cells.values()) {
-    if (isRetiredCafeLot(building, radius)) continue
-    const kind: InteriorKind = building.industrial ? 'passage' : building.tone < 0.34 ? 'court' : building.tone < 0.67 ? 'passage' : 'shop'
+    // Shops are storefronts only (their walk-in rooms were retired 2026-12-25);
+    // the cell's chosen building simply stays closed.
+    const kind = building.industrial ? 'passage' : building.tone < 0.34 ? 'court' : building.tone < 0.67 ? 'passage' : null
+    if (!kind) continue
     // Rear exits need an unobstructed landing, not merely a hole in the wall.
-    // A blocked passage becomes a shop; courtyards keep their single street entry.
-    let resolvedKind = kind
+    // A blocked passage stays closed; courtyards keep their single street entry.
     if (kind === 'passage') {
       const front = building.front!
       const backT = front.axis === 'tangent' ? -front.side * (building.width / 2 + 2) : 0
@@ -66,9 +66,9 @@ export const planBuildingInteriors = (buildings: readonly CityBuilding[], radius
         Math.abs(wrapBuildingAngleToPi(other.azimuth - building.azimuth) * radius - backT) < other.width / 2 + 2 &&
         Math.abs(other.axial - building.axial - backA) < other.depth / 2 + 2
       })
-      if (blocked) resolvedKind = 'shop'
+      if (blocked) continue
     }
-    result.set(building, createBuildingInterior(building, resolvedKind))
+    result.set(building, createBuildingInterior(building, kind))
   }
   return result
 }
@@ -119,16 +119,6 @@ export const createBuildingInterior = (building: CityBuilding, kind: Exclude<Int
       box(x, 0.72, -0.95, 1.4, 0.85, 0.16, 'wood', 1)
       box(x, 0.67, 0.6, 0.24, 0.12, 0.18, 'light', 0, false)
     }
-  }
-  if (kind === 'shop') {
-    for (const side of [-1, 1]) {
-      const x = side * Math.min(3.2, w / 2 - 2.4)
-      box(x, 0.95, 1.8, 1.2, 0.12, 1.2, 'wood', 1)
-      box(x, 0.45, 1.8, 0.2, 0.9, 0.2, 'wood', 1)
-      box(x, 1.1, 1.8, 0.12, 0.18, 0.12, 'light', 0, false)
-    }
-    box(0, 0.55, -d / 2 + 1.25, w - 2, 1.1, 1, 'wood', 1)
-    for (const x of [-1, 0, 1]) box(x * 0.55, 1.2, -d / 2 + 1.25, 0.18, 0.2, 0.18, 'light', 0, false)
   }
   return { building, kind, frontage: w, depth: d, parts }
 }

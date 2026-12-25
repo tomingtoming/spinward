@@ -8,8 +8,8 @@ const building = { azimuth: 0, axial: 40, width: 18, depth: 24, height: 30, kind
 const radius = 1000
 const point = (tangent: number, axial: number, altitude: number) => ({ x: radius-altitude, y: 40+axial, z: tangent })
 
-test('ceiling keeps a cafe dry while leaving the street and rooftop in the rain', () => {
-  const roofs=planRainRoofs([createBuildingInterior(building,'shop')],radius)
+test('ceiling keeps a passage dry while leaving the street and rooftop in the rain', () => {
+  const roofs=planRainRoofs([createBuildingInterior(building,'passage')],radius)
   const covered=(p:ReturnType<typeof point>)=>roofs.some(r=>rainRoofCoversPoint(r,p))
   expect(covered(point(0,0,1.6))).toBe(true)
   expect(covered(point(0,0,31))).toBe(false)
@@ -26,7 +26,7 @@ test('courtyard wings shelter their rooms without blocking rain in the light wel
 })
 
 test('roof coverage follows other land strips and never projects through the opposite wall', () => {
-  const a=2*Math.PI/3,b={...building,azimuth:a},roof=planRainRoofs([createBuildingInterior(b,'shop')],radius)[0]
+  const a=2*Math.PI/3,b={...building,azimuth:a},roof=planRainRoofs([createBuildingInterior(b,'passage')],radius)[0]
   const p={x:(radius-1.6)*Math.cos(a),y:40,z:(radius-1.6)*Math.sin(a)}
   expect(rainRoofCoversPoint(roof,p)).toBe(true)
   expect(rainRoofNearBox(roof,p,30)).toBe(true)

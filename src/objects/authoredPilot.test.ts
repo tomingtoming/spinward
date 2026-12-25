@@ -16,7 +16,7 @@ test('authored pilot only replaces its original lot and dimensions', () => {
     expect(matchesAuthoredPilot(createBuildingInterior({ ...building, [key]: building[key] + 0.01 }, 'passage'), radius, LOBBY_PILOT)).toBe(false)
   }
   expect(matchesAuthoredPilot(interior, 1600, LOBBY_PILOT)).toBe(false)
-  expect(matchesAuthoredPilot(createBuildingInterior(building, 'shop'), radius, LOBBY_PILOT)).toBe(false)
+  expect(matchesAuthoredPilot(createBuildingInterior(building, 'court'), radius, LOBBY_PILOT)).toBe(false)
 })
 
 test('pilot distance includes the roof, wraps azimuth, and measures beyond the envelope', () => {

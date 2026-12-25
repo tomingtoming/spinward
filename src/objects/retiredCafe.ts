@@ -2,7 +2,7 @@ import contract from '../../assets/blender/cafe-pilot.json'
 import type { CityBuilding } from './cityLayout'
 
 /** The walk-in café was retired on 2026-12-24. Its lot stays in the city plan,
- * so streets and neighbours do not move, but it is an ordinary closed building. */
+ * so streets and neighbours do not move, and it still anchors the arrival crossing. */
 export function isRetiredCafeLot(b: CityBuilding, radius: number) {
   const target = contract.interior.building
   return radius === contract.habitat.radius && b.front?.axis === target.front.axis && b.front.side === target.front.side &&
