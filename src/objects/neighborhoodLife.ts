@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Cityscape } from './cityscape'
 import { type CityBuilding, type CityPlan, type CityRoad } from './cityLayout'
-import { planBuildingInteriors } from './buildingInteriors'
+import { planPublicLots } from './buildingInteriors'
 import { loadResidentModel, poseResident, placeResident, ResidentBatches } from './residentModel'
 import type { CrossingGate } from './trafficMotion'
 import { planResidentJourney, stepJourney, type ResidentJourney, type JourneyPoint } from './residentJourney'
@@ -12,10 +12,10 @@ export type LifeCrossing=CrossingGate & { road:CityRoad; building:CityBuilding }
 /** Select a real street at a public doorway, away from an intersection. */
 export function planLifeCrossing(plan:CityPlan,radius:number):LifeCrossing|null {
  const roads=new Map(plan.roads.map((r,i)=>[r.id??`road-${i}`,r]))
- const doorways=[...planBuildingInteriors(plan.buildings,radius).values()].map(i=>i.building)
- doorways.sort((a,b)=>Math.hypot(a.azimuth*radius,a.axial)-Math.hypot(b.azimuth*radius,b.axial))
- // The crossing by the arrival square predates the doorways around it.
- const lots=[...plan.buildings.filter(b=>b.access&&isRetiredCafeLot(b,radius)),...doorways]
+ const shops=[...planPublicLots(plan.buildings,radius)].filter(([b,kind])=>kind==='shop'&&!isRetiredCafeLot(b,radius)).map(([b])=>b)
+ shops.sort((a,b)=>Math.hypot(a.azimuth*radius,a.axial)-Math.hypot(b.azimuth*radius,b.axial))
+ // The crossing by the arrival square predates the shops around it.
+ const lots=[...plan.buildings.filter(b=>b.access&&isRetiredCafeLot(b,radius)),...shops]
  for(const b of lots.slice(0,20)){
   const road=roads.get(b.access!.roadId)
   if(!road||road.kind==='alley')continue

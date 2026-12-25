@@ -26,8 +26,10 @@ export const INTERIOR_DOOR_WIDTH = 3.2
 
 // Eligibility and identity do not depend on a camera, loaded assets, or LOD.
 // One suitable public building per 180m cell, spread over every land strip.
-export const planBuildingInteriors = (buildings: readonly CityBuilding[], radius: number) => {
-  const result = new Map<CityBuilding, BuildingInterior>()
+// Shop lots are storefronts only (their walk-in rooms were retired 2026-12-25);
+// they stay in the plan because the residents' crossing is anchored to one.
+export const planPublicLots = (buildings: readonly CityBuilding[], radius: number) => {
+  const result = new Map<CityBuilding, 'shop' | 'passage' | 'court'>()
   if (radius < 800) return result
   const cells = new Map<string, { building: CityBuilding; score: number }>()
   const circumference = Math.PI * 2 * radius
@@ -49,12 +51,9 @@ export const planBuildingInteriors = (buildings: readonly CityBuilding[], radius
   const footprintIndex = new SurfaceIndex(radius)
   buildings.forEach((b, index) => footprintIndex.insert({ ...b, tangentWidth: b.width, axialLength: b.depth }, index))
   for (const { building } of cells.values()) {
-    // Shops are storefronts only (their walk-in rooms were retired 2026-12-25);
-    // the cell's chosen building simply stays closed.
-    const kind = building.industrial ? 'passage' : building.tone < 0.34 ? 'court' : building.tone < 0.67 ? 'passage' : null
-    if (!kind) continue
+    let kind: 'shop' | 'passage' | 'court' = building.industrial ? 'passage' : building.tone < 0.34 ? 'court' : building.tone < 0.67 ? 'passage' : 'shop'
     // Rear exits need an unobstructed landing, not merely a hole in the wall.
-    // A blocked passage stays closed; courtyards keep their single street entry.
+    // A blocked passage becomes a closed shop; courtyards keep their single street entry.
     if (kind === 'passage') {
       const front = building.front!
       const backT = front.axis === 'tangent' ? -front.side * (building.width / 2 + 2) : 0
@@ -66,9 +65,17 @@ export const planBuildingInteriors = (buildings: readonly CityBuilding[], radius
         Math.abs(wrapBuildingAngleToPi(other.azimuth - building.azimuth) * radius - backT) < other.width / 2 + 2 &&
         Math.abs(other.axial - building.axial - backA) < other.depth / 2 + 2
       })
-      if (blocked) continue
+      if (blocked) kind = 'shop'
     }
-    result.set(building, createBuildingInterior(building, kind))
+    result.set(building, kind)
+  }
+  return result
+}
+
+export const planBuildingInteriors = (buildings: readonly CityBuilding[], radius: number) => {
+  const result = new Map<CityBuilding, BuildingInterior>()
+  for (const [building, kind] of planPublicLots(buildings, radius)) {
+    if (kind !== 'shop') result.set(building, createBuildingInterior(building, kind))
   }
   return result
 }
